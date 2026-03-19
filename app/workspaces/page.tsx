@@ -1181,7 +1181,7 @@ const WorkspaceCard = ({ workspace, onOpen, onDelete, onManageMembers, isAdmin, 
                       className="absolute top-full right-0 mt-2 w-56 bg-white rounded-xl shadow-2xl border border-slate-100 z-50 overflow-hidden py-1"
                     >
                       <button onClick={() => { onManageMembers(); setIsMenuOpen(false); }} className="w-full text-left px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-600 hover:bg-slate-50 flex items-center gap-3 transition-colors">
-                        <Users size={16} className="text-slate-400" /> Manage Members
+                        <Users size={16} className="text-slate-400" /> Edit Studio
                       </button>
                       <div className="h-px bg-slate-50 mx-4" />
                       <button onClick={() => { onDelete(); setIsMenuOpen(false); }} className="w-full text-left px-4 py-3 text-xs font-bold uppercase tracking-wider text-red-500 hover:bg-red-50 flex items-center gap-3 transition-colors">
