@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   Calendar,
   Users,
@@ -24,8 +24,10 @@ import {
   Send,
   Clock,
   User as UserIcon,
-  ShieldCheck
+  ShieldCheck,
+  ArrowRight
 } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../../contexts/AuthContext';
 import { useWorkspace } from '../../contexts/WorkspaceContext';
 import { useTranslation } from '../../contexts/LanguageContext';
@@ -60,6 +62,38 @@ interface SupportTicket {
   stepsToReproduce?: string;
   mediaName?: string;
 }
+
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.1
+    }
+  }
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 20 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: {
+      type: "spring",
+      stiffness: 100,
+      damping: 15
+    }
+  }
+};
+
+const hoverScaleVariants = {
+  hover: {
+    y: -5,
+    transition: {
+      duration: 0.2
+    }
+  }
+};
 
 const DashboardPage: React.FC = () => {
   const { user } = useAuth();
@@ -218,16 +252,21 @@ const DashboardPage: React.FC = () => {
   };
 
   return (
-    <div className="flex h-screen bg-slate-50 overflow-hidden font-sans text-slate-900">
+    <div className="flex h-screen bg-slate-50 overflow-hidden font-sans text-slate-900 relative">
+       {/* Background decoration */}
+      <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-indigo-50/50 rounded-full blur-[120px] pointer-events-none -translate-y-1/2 translate-x-1/2 z-0" />
+      <div className="absolute bottom-0 left-0 w-[600px] h-[600px] bg-blue-50/50 rounded-full blur-[120px] pointer-events-none translate-y-1/3 -translate-x-1/3 z-0" />
+
       <Sidebar />
 
-      <div className="flex-1 flex flex-col h-full overflow-hidden pb-16 md:pb-0">
-        <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-4 md:px-8 flex-shrink-0">
+      <div className="flex-1 flex flex-col h-full overflow-hidden pb-16 md:pb-0 relative z-10 glass-effect">
+        <header className="h-20 bg-white/80 backdrop-blur-md border-b border-slate-200/60 flex items-center justify-between px-4 md:px-8 flex-shrink-0 sticky top-0 z-20">
           <div className="min-w-0 text-start">
-            <h1 className="text-lg md:text-xl font-bold text-slate-900 truncate">
-              {t('good_morning')}, {user?.firstName || 'User'}
+            <h1 className="text-xl md:text-2xl font-black text-slate-900 truncate tracking-tight">
+              {t('good_morning')}, <span className="bg-gradient-to-r from-indigo-600 to-blue-600 bg-clip-text text-transparent">{user?.firstName || 'User'}</span>
             </h1>
-            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest hidden md:block mt-0.5">
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest hidden md:block mt-1 flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
               {t('active_studio')}: <span className="text-slate-700">{activeWorkspace?.name || 'No Active Studio'}</span>
             </p>
           </div>
@@ -238,24 +277,28 @@ const DashboardPage: React.FC = () => {
                 <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none mb-1">{t('storage')} <span className="text-slate-900 ml-1">{storagePercentage}%</span></div>
                 <div className="text-[10px] font-semibold text-slate-400 font-mono">{storageUsedValue} / 1GB</div>
               </div>
-              <div className="w-20 h-2 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
-                <div
-                  className="h-full bg-slate-900 rounded-full transition-all duration-700 ease-out"
-                  style={{ width: `${storagePercentage}%` }}
+              <div className="w-24 h-2.5 bg-slate-100 rounded-full overflow-hidden border border-slate-200 shadow-inner">
+                <motion.div
+                  initial={{ width: 0 }}
+                  animate={{ width: `${storagePercentage}%` }}
+                  transition={{ duration: 1.5, ease: "easeOut" }}
+                  className="h-full bg-gradient-to-r from-blue-500 to-indigo-600 rounded-full"
                 />
               </div>
             </div>
 
-            <div className={`flex items-center ${isRTL ? 'space-x-reverse' : 'space-x-1'} md:space-x-4 text-slate-400`}>
-
-              <button className="hover:text-slate-900 p-2 rounded-full hover:bg-slate-100 transition-colors"><Search size={20} /></button>
-              <button className="hover:text-slate-900 p-2 rounded-full hover:bg-slate-100 transition-colors"><Bell size={20} /></button>
+            <div className={`flex items-center ${isRTL ? 'space-x-reverse' : 'space-x-2'} md:space-x-3 text-slate-400`}>
+              <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} className="hover:text-indigo-600 p-2.5 rounded-xl hover:bg-slate-100 transition-colors"><Search size={20} /></motion.button>
+              <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} className="hover:text-indigo-600 p-2.5 rounded-xl hover:bg-slate-100 transition-colors relative">
+                <Bell size={20} />
+                <span className="absolute top-2 right-2.5 w-2 h-2 bg-red-500 rounded-full border-2 border-white"></span>
+              </motion.button>
             </div>
 
             <div className={`flex items-center gap-3 ${isRTL ? 'pr-2' : 'pl-2'} group cursor-pointer`}>
-              <div className="h-9 w-9 bg-slate-100 rounded-xl overflow-hidden border-2 border-white shadow-sm ring-1 ring-slate-200">
+              <motion.div whileHover={{ scale: 1.05 }} className="h-10 w-10 bg-slate-100 rounded-xl overflow-hidden border-2 border-white shadow-lg ring-1 ring-slate-200">
                 <img src={`https://ui-avatars.com/api/?name=${user?.firstName}+${user?.lastName}&background=random`} alt="Profile" className="h-full w-full object-cover" />
-              </div>
+              </motion.div>
               <button className="text-slate-400 group-hover:text-slate-900 transition-colors hidden md:block">
                 <ChevronDown size={16} />
               </button>
@@ -264,121 +307,173 @@ const DashboardPage: React.FC = () => {
         </header>
 
         <main className="flex-1 overflow-y-auto p-4 md:p-8 custom-scrollbar">
-          <div className="w-full max-w-7xl mx-auto space-y-6 md:space-y-8">
+          <motion.div 
+            initial="hidden"
+            animate="visible"
+            variants={containerVariants}
+            className="w-full max-w-7xl mx-auto space-y-6 md:space-y-8"
+          >
             {/* Hero Section */}
-            <div className="bg-[#0F172A] rounded-3xl p-8 md:p-12 text-white relative overflow-hidden shadow-2xl text-start">
+            <motion.div variants={itemVariants} className="bg-[#0F172A] rounded-[2.5rem] p-8 md:p-12 text-white relative overflow-hidden shadow-2xl text-start group">
+              {/* Animated Background Gradients */}
+              <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-indigo-600/20 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/2" />
+              <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-blue-600/20 rounded-full blur-[80px] translate-y-1/2 -translate-x-1/2" />
+              
               <div className="relative z-10 max-w-2xl">
-                <span className="inline-block px-3 py-1.5 bg-white/10 rounded-lg text-[10px] font-bold text-blue-200 mb-6 border border-white/10 tracking-[0.2em] uppercase">
-                  ✨ {t('active_studio')}: {activeWorkspace?.name || 'GET STARTED'}
-                </span>
-                <h2 className="text-3xl md:text-5xl font-bold mb-4 leading-tight tracking-tight">{t('ready_to_create')}</h2>
+                <motion.div 
+                   initial={{ opacity: 0, x: -20 }}
+                   animate={{ opacity: 1, x: 0 }}
+                   transition={{ delay: 0.3 }}
+                   className="inline-flex items-center gap-2 px-4 py-2 bg-white/10 backdrop-blur-md rounded-xl text-[10px] font-black text-blue-200 mb-6 border border-white/10 tracking-[0.2em] uppercase shadow-lg"
+                >
+                  <Sparkles size={12} className="text-yellow-300" />
+                  {t('active_studio')}: <span className="text-white">{activeWorkspace?.name || 'GET STARTED'}</span>
+                </motion.div>
+                
+                <h2 className="text-3xl md:text-5xl font-black mb-6 leading-tight tracking-tight bg-gradient-to-br from-white to-slate-400 bg-clip-text text-transparent">
+                  {t('ready_to_create')}
+                </h2>
                 <p className="text-slate-400 mb-10 max-w-lg text-sm md:text-base leading-relaxed font-medium">
                   {t('manage_events')}
                 </p>
                 <div className="flex wrap gap-4">
-                  <Button
-                    className="bg-white text-slate-900 hover:bg-slate-100 text-[11px] font-bold uppercase tracking-widest px-8 h-12 rounded-xl shadow-xl transition-all active:scale-95"
+                  <motion.button
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
                     onClick={() => navigate('/create-event')}
+                    className="bg-white text-slate-900 hover:bg-slate-100 text-[11px] font-black uppercase tracking-widest px-8 h-14 rounded-2xl shadow-xl shadow-white/10 transition-all flex items-center gap-2"
                   >
-                    <Plus size={16} className={isRTL ? "ml-2" : "mr-2"} strokeWidth={3} />
+                    <Plus size={16} strokeWidth={4} />
                     {t('add_new_event')}
-                  </Button>
+                  </motion.button>
                 </div>
               </div>
 
               {/* Hero Graphic */}
-              <div className={`absolute ${isRTL ? 'left-0' : 'right-0'} top-1/2 -translate-y-1/2 w-1/3 h-4/5 hidden lg:block opacity-90 ${isRTL ? 'pl-10' : 'pr-10'}`}>
-                <div className="bg-slate-800/40 backdrop-blur-2xl rounded-[2.5rem] border border-white/10 p-8 h-full shadow-[0_20px_50px_rgba(0,0,0,0.3)] flex flex-col justify-between">
+              <motion.div 
+                initial={{ opacity: 0, x: 50 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.5, duration: 0.8 }}
+                className={`absolute ${isRTL ? 'left-0' : 'right-0'} top-1/2 -translate-y-1/2 w-[35%] h-[85%] hidden lg:block ${isRTL ? 'pl-10' : 'pr-10'}`}
+              >
+                <div className="bg-slate-800/40 backdrop-blur-2xl rounded-[2.5rem] border border-white/10 p-8 h-full shadow-[0_20px_50px_rgba(0,0,0,0.3)] flex flex-col justify-between hover:border-white/20 transition-all group/card">
                   <div className="flex items-center justify-between">
-                    <div className="space-y-1.5">
-                      <div className="w-20 h-2.5 bg-white/20 rounded-full"></div>
-                      <div className="w-12 h-2.5 bg-white/10 rounded-full"></div>
+                    <div className="space-y-2">
+                      <div className="w-24 h-3 bg-white/20 rounded-full"></div>
+                      <div className="w-14 h-2 bg-white/10 rounded-full"></div>
                     </div>
-                    <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center text-xs font-bold shadow-[0_0_30px_rgba(37,99,235,0.6)]">
+                    <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center text-xs font-black shadow-lg shadow-blue-500/30">
                       {storagePercentage}%
                     </div>
                   </div>
-                  <div className="flex items-end space-x-2.5 h-36 mb-4">
-                    <div className="w-1/5 h-[15%] bg-blue-500/20 rounded-xl transition-all duration-500 hover:h-[40%]"></div>
-                    <div className="w-1/5 h-[35%] bg-blue-500/40 rounded-xl transition-all duration-500 hover:h-[60%]"></div>
-                    <div className="w-1/5 h-[25%] bg-blue-500/20 rounded-xl transition-all duration-500 hover:h-[50%]"></div>
-                    <div className="w-1/5 h-[65%] bg-blue-500 rounded-xl transition-all duration-500 hover:h-[85%] shadow-[0_0_20px_rgba(37,99,235,0.4)]"></div>
-                    <div className="w-1/5 h-[45%] bg-blue-500/30 rounded-xl transition-all duration-500 hover:h-[70%]"></div>
+                  
+                  <div className="flex items-end space-x-3 h-36 mb-4 px-2">
+                    {[0.2, 0.4, 0.3, 0.7, 0.5].map((height, i) => (
+                      <motion.div 
+                        key={i}
+                        initial={{ height: "10%" }}
+                        animate={{ height: `${height * 100}%` }}
+                        transition={{ duration: 1, delay: 0.8 + (i * 0.1) }}
+                        className={cn(
+                          "w-1/5 rounded-xl transition-all duration-500 hover:opacity-100",
+                          i === 3 
+                            ? "bg-gradient-to-t from-blue-600 to-indigo-500 shadow-[0_0_20px_rgba(37,99,235,0.4)]" 
+                            : "bg-blue-500/20 hover:bg-blue-500/40"
+                        )}
+                      />
+                    ))}
                   </div>
-                  <div className="flex justify-between items-center pt-4 border-t border-white/5">
-                    <div className="flex items-center gap-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                  
+                  <div className="flex justify-between items-center pt-6 border-t border-white/5">
+                    <div className="flex items-center gap-2 text-[10px] font-black text-slate-400 uppercase tracking-widest">
                       <TrendingUp size={14} className="text-emerald-400" />
                       Live Metrics
                     </div>
-                    <div className="px-2 py-0.5 bg-blue-500/20 rounded-md flex items-center justify-center border border-blue-500/20">
+                    <div className="px-3 py-1 bg-blue-500/20 rounded-lg flex items-center gap-2 border border-blue-500/20">
                       <div className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse"></div>
+                      <span className="text-[9px] font-bold text-blue-200">ONLINE</span>
                     </div>
                   </div>
                 </div>
-              </div>
-            </div>
+              </motion.div>
+            </motion.div>
 
             {/* Metrics Row */}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
               <MetricCard
                 icon={<Calendar className="text-slate-900" size={24} />}
-                iconBg="bg-slate-100"
+                iconBg="bg-white"
                 value={activeEventsCount.toString()}
                 label={t('studio_events')}
                 badge={activeEventsCount > 0 ? "LIVE" : "IDLE"}
                 badgeColor={activeEventsCount > 0 ? "text-blue-600 bg-blue-50" : "text-slate-400 bg-slate-50"}
+                delay={0.1}
               />
               <MetricCard
                 icon={<Users className="text-slate-900" size={24} />}
-                iconBg="bg-slate-100"
+                iconBg="bg-white"
                 value={teamMemberCount.toString()}
                 label={t('team_members')}
                 badge="SECURE"
                 badgeColor="text-emerald-600 bg-emerald-50"
+                delay={0.2}
               />
               <MetricCard
                 icon={<Zap className="text-slate-900" size={24} />}
-                iconBg="bg-slate-100"
+                iconBg="bg-white"
                 value={storageUsedValue}
                 label={t('storage_used')}
                 subtext="limit 1GB"
+                delay={0.3}
               />
             </div>
 
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
               <div className="xl:col-span-2 space-y-10">
                 {/* Get Started Section */}
-                <div>
-                  <div className="flex items-center justify-between mb-6">
-                    <h3 className="text-xl font-bold text-slate-900 uppercase tracking-tight">{t('get_started_learn')}</h3>
-                    <a href="#" className="text-[11px] font-bold text-blue-600 hover:text-blue-800 uppercase tracking-widest border-b-2 border-blue-100 hover:border-blue-600 transition-all">View all guides &gt;</a>
+                <motion.div variants={itemVariants}>
+                  <div className="flex items-center justify-between mb-8 px-2">
+                    <h3 className="text-lg font-black text-slate-900 uppercase tracking-tight">{t('get_started_learn')}</h3>
+                    <motion.a 
+                      whileHover={{ x: 5 }}
+                      href="#" 
+                      className="text-[10px] font-black text-indigo-600 uppercase tracking-widest flex items-center gap-1"
+                    >
+                      View all guides <ArrowRight size={12} strokeWidth={3} />
+                    </motion.a>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                    <div
+                    <motion.div
+                      variants={hoverScaleVariants}
+                      whileHover="hover"
                       onClick={() => setSelectedGuide({
                         title: "Product Walkthrough",
                         type: "video",
                         src: "https://www.youtube.com/embed/lxRwEPvL-mQ",
                         description: "Watch the 5-min video to master the basics of the dashboard and event creation."
                       })}
-                      className={`p-6 rounded-[2rem] border-2 border-slate-100 bg-white flex ${isRTL ? 'space-x-reverse' : ''} items-start space-x-6 hover:border-blue-200 hover:shadow-xl transition-all cursor-pointer group text-start`}
+                      className={`p-8 rounded-[2.5rem] border border-slate-100 bg-white shadow-xl shadow-slate-200/50 flex ${isRTL ? 'space-x-reverse' : ''} items-start space-x-6 cursor-pointer group text-start relative overflow-hidden`}
                     >
-                      <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 group-hover:bg-blue-50 group-hover:border-blue-100 transition-all flex-shrink-0">
-                        <PlayCircle className="text-slate-400 group-hover:text-blue-600 transition-colors" size={28} />
+                       <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-50/50 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity" />
+                       
+                      <div className="p-4 bg-indigo-50 rounded-2xl border border-indigo-100 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white transition-all duration-300 flex-shrink-0 shadow-sm relative z-10">
+                        <PlayCircle size={28} strokeWidth={1.5} />
                       </div>
-                      <div className="min-w-0">
-                        <h4 className="text-sm font-bold text-slate-900 uppercase tracking-tight group-hover:text-blue-600 transition-colors">Visual Walkthrough</h4>
-                        <p className="text-xs text-slate-500 mt-1.5 leading-relaxed font-medium">Learn to master the event workflow in 5 mins.</p>
+                      <div className="min-w-0 relative z-10">
+                        <h4 className="text-sm font-bold text-slate-900 uppercase tracking-tight group-hover:text-indigo-600 transition-colors">Visual Walkthrough</h4>
+                        <p className="text-xs text-slate-400 mt-2 leading-relaxed font-medium">Learn to master the event workflow in 5 mins.</p>
                       </div>
-                    </div>
+                    </motion.div>
 
-                    <div
+                    <motion.div
+                      variants={hoverScaleVariants}
+                      whileHover="hover"
                       onClick={() => setSelectedGuide({
-                        title: "Advanced Permissions Guide",
+                        title: "Access Logic Logic",
                         type: "article",
                         description: "Learn how to manage studio roles and access levels securely for each studio.",
                         content: (
-                          <div className="space-y-5 text-sm text-slate-600 text-start leading-relaxed">
+                           <div className="space-y-5 text-sm text-slate-600 text-start leading-relaxed">
                             <p>Workspace-specific studio management allows you to control exactly who sees what studio and what they can do within it.</p>
                             <div className="space-y-3">
                               <div className="flex gap-3 items-start">
@@ -397,118 +492,133 @@ const DashboardPage: React.FC = () => {
                           </div>
                         )
                       })}
-                      className={`p-6 rounded-[2rem] border-2 border-slate-100 bg-white flex ${isRTL ? 'space-x-reverse' : ''} items-start space-x-6 hover:border-emerald-200 hover:shadow-xl transition-all cursor-pointer group text-start`}
+                      className={`p-8 rounded-[2.5rem] border border-slate-100 bg-white shadow-xl shadow-slate-200/50 flex ${isRTL ? 'space-x-reverse' : ''} items-start space-x-6 cursor-pointer group text-start relative overflow-hidden`}
                     >
-                      <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 group-hover:bg-emerald-50 group-hover:border-emerald-100 transition-all flex-shrink-0">
-                        <FileText className="text-slate-400 group-hover:text-emerald-600 transition-colors" size={28} />
+                      <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-50/50 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity" />
+
+                      <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-100 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white transition-all duration-300 flex-shrink-0 shadow-sm relative z-10">
+                        <FileText size={28} strokeWidth={1.5} />
                       </div>
-                      <div className="min-w-0">
+                      <div className="min-w-0 relative z-10">
                         <h4 className="text-sm font-bold text-slate-900 uppercase tracking-tight group-hover:text-emerald-600 transition-colors">Access Logic</h4>
-                        <p className="text-xs text-slate-500 mt-1.5 leading-relaxed font-medium">Learn how to manage team roles effectively.</p>
+                        <p className="text-xs text-slate-400 mt-2 leading-relaxed font-medium">Learn how to manage team roles effectively.</p>
                       </div>
-                    </div>
+                    </motion.div>
                   </div>
-                </div>
+                </motion.div>
 
                 {/* Latest Updates Section */}
-                <div>
-                  <h3 className="text-xl font-bold text-slate-900 uppercase tracking-tight mb-6 text-start">System Status</h3>
-                  <div className="bg-white rounded-[2.5rem] border-2 border-slate-100 p-10 shadow-sm relative overflow-hidden group">
+                <motion.div variants={itemVariants}>
+                  <h3 className="text-lg font-black text-slate-900 uppercase tracking-tight mb-8 px-2 text-start">System Status</h3>
+                  <div className="bg-white rounded-[2.5rem] border border-slate-100 p-10 shadow-xl shadow-slate-200/40 relative overflow-hidden group">
                     <div className="py-12 text-center text-slate-400 relative z-10">
-                      <div className="w-16 h-16 bg-slate-50 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:bg-emerald-50 group-hover:rotate-12 transition-all">
-                        <CheckCircle2 size={32} className="text-slate-200 group-hover:text-emerald-500 transition-colors" />
+                      <div className="w-20 h-20 bg-slate-50 rounded-3xl flex items-center justify-center mx-auto mb-6 group-hover:bg-emerald-50 group-hover:rotate-12 transition-all shadow-sm border border-slate-100">
+                        <CheckCircle2 size={40} className="text-slate-300 group-hover:text-emerald-500 transition-colors" strokeWidth={1.5} />
                       </div>
-                      <p className="text-[11px] font-bold uppercase tracking-widest">All systems operational</p>
+                      <p className="text-[11px] font-black uppercase tracking-widest text-slate-500">All systems operational</p>
+                      <p className="text-[10px] uppercase font-bold text-slate-300 mt-2">Latest check: Just now</p>
                     </div>
-                    <div className="absolute -right-20 -bottom-20 w-64 h-64 bg-slate-50 rounded-full opacity-50 group-hover:scale-110 transition-transform"></div>
+                    <div className="absolute -right-20 -bottom-20 w-64 h-64 bg-emerald-50/50 rounded-full opacity-0 group-hover:opacity-100 group-hover:scale-110 transition-all duration-700 pointer-events-none"></div>
                   </div>
-                </div>
+                </motion.div>
               </div>
 
               <div className="space-y-8">
                 {/* Tickets Widget */}
-                <div className="bg-white rounded-[2rem] border-2 border-slate-100 p-8 shadow-sm">
+                <motion.div variants={itemVariants} className="bg-white rounded-[2.5rem] border border-slate-100 p-8 shadow-xl shadow-slate-200/50">
                   <div className="flex items-center justify-between mb-8">
                     <div className={`flex items-center ${isRTL ? 'gap-x-reverse' : ''} gap-3`}>
-                      <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-                        <Ticket size={20} strokeWidth={2.5} />
+                      <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shadow-inner">
+                        <Ticket size={24} strokeWidth={2} />
                       </div>
-                      <h3 className="text-sm font-bold text-slate-900 uppercase tracking-tight">{t('my_tickets')}</h3>
+                      <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight">{t('my_tickets')}</h3>
                     </div>
-                    <button
+                    <motion.button
+                      whileHover={{ scale: 1.05 }}
+                      whileTap={{ scale: 0.95 }}
                       onClick={() => setIsTicketModalOpen(true)}
-                      className="text-[10px] font-bold text-blue-600 hover:text-blue-800 uppercase tracking-[0.15em]"
+                      className="text-[10px] font-black text-white bg-slate-900 px-4 py-2 rounded-lg uppercase tracking-widest shadow-lg shadow-slate-900/20"
                     >
                       {t('raise_ticket')}
-                    </button>
+                    </motion.button>
                   </div>
 
                   <div className="space-y-4">
                     {tickets.length === 0 ? (
-                      <div className="py-12 text-center text-slate-300">
-                        <p className="text-[10px] font-bold uppercase tracking-widest">No Active Tickets</p>
+                      <div className="py-12 text-center text-slate-300 border-2 border-dashed border-slate-100 rounded-3xl bg-slate-50/50">
+                        <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">No Active Tickets</p>
                       </div>
                     ) : (
-                      tickets.map(t_item => (
-                        <div
-                          key={t_item.id}
-                          onClick={() => setViewingTicket(t_item)}
-                          className="flex items-start justify-between p-4 bg-slate-50 rounded-2xl border border-slate-100 hover:bg-white hover:border-blue-200 transition-all cursor-pointer group text-start"
-                        >
-                          <div className={`min-w-0 ${isRTL ? 'pl-3' : 'pr-3'}`}>
-                            <h4 className="text-xs font-bold text-slate-900 truncate group-hover:text-blue-600 transition-colors mb-1">{t_item.subject}</h4>
-                            <p className={`text-[9px] text-slate-400 font-bold uppercase tracking-widest flex items-center ${isRTL ? 'gap-x-reverse' : ''} gap-2`}>
-                              {t_item.category}
-                              <span className="w-1 h-1 bg-slate-300 rounded-full"></span>
-                              {t_item.date}
-                            </p>
-                          </div>
-                          <span className={cn(
-                            "text-[8px] font-bold px-2 py-1 rounded-lg border flex-shrink-0 transition-colors uppercase tracking-widest",
-                            t_item.status === 'Open' ? "bg-blue-50 text-blue-600 border-blue-100" :
-                              t_item.status === 'In Progress' ? "bg-amber-50 text-amber-600 border-amber-100" :
-                                "bg-emerald-50 text-emerald-600 border-emerald-100"
-                          )}>
-                            {t_item.status}
-                          </span>
-                        </div>
-                      ))
+                      <AnimatePresence>
+                        {tickets.map(t_item => (
+                          <motion.div
+                            layout
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            key={t_item.id}
+                            onClick={() => setViewingTicket(t_item)}
+                            className="flex items-start justify-between p-4 bg-slate-50 rounded-2xl border border-slate-100 hover:bg-white hover:border-blue-200 hover:shadow-lg transition-all cursor-pointer group text-start relative overflow-hidden"
+                          >
+                             <div className="absolute left-0 top-0 bottom-0 w-1 bg-blue-500 opacity-0 group-hover:opacity-100 transition-opacity" />
+                            <div className={`min-w-0 ${isRTL ? 'pl-3' : 'pr-3'}`}>
+                              <h4 className="text-xs font-bold text-slate-900 truncate group-hover:text-blue-600 transition-colors mb-1">{t_item.subject}</h4>
+                              <p className={`text-[9px] text-slate-400 font-bold uppercase tracking-widest flex items-center ${isRTL ? 'gap-x-reverse' : ''} gap-2`}>
+                                {t_item.category}
+                                <span className="w-1 h-1 bg-slate-300 rounded-full"></span>
+                                {t_item.date}
+                              </p>
+                            </div>
+                            <span className={cn(
+                              "text-[8px] font-black px-2 py-1 rounded-lg border flex-shrink-0 transition-colors uppercase tracking-widest",
+                              t_item.status === 'Open' ? "bg-blue-50 text-blue-600 border-blue-100" :
+                                t_item.status === 'In Progress' ? "bg-amber-50 text-amber-600 border-amber-100" :
+                                  "bg-emerald-50 text-emerald-600 border-emerald-100"
+                            )}>
+                              {t_item.status}
+                            </span>
+                          </motion.div>
+                        ))}
+                      </AnimatePresence>
                     )}
                   </div>
-                </div>
+                </motion.div>
 
                 {/* Feature Lab Widget */}
-                <div className="bg-[#0F172A] rounded-[2rem] p-8 text-white text-start shadow-2xl relative overflow-hidden group">
+                <motion.div variants={itemVariants} className="bg-[#0F172A] rounded-[2.5rem] p-8 text-white text-start shadow-2xl shadow-indigo-900/40 relative overflow-hidden group">
+                  <div className="absolute top-0 right-0 w-64 h-64 bg-purple-500/20 rounded-full blur-[60px] -translate-y-1/2 translate-x-1/2" />
+                  <div className="absolute bottom-0 left-0 w-40 h-40 bg-blue-500/20 rounded-full blur-[40px] translate-y-1/2 -translate-x-1/2" />
+
                   <div className="relative z-10">
                     <div className={`flex items-center ${isRTL ? 'space-x-reverse' : 'space-x-3'} mb-6`}>
-                      <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center border border-white/10 group-hover:bg-purple-500/20 group-hover:border-purple-500/30 transition-all">
-                        <Sparkles size={20} className="text-purple-400" />
+                      <div className="w-12 h-12 rounded-2xl bg-white/5 flex items-center justify-center border border-white/10 group-hover:bg-purple-500/20 group-hover:border-purple-500/30 transition-all shadow-inner backdrop-blur-sm">
+                        <Sparkles size={24} className="text-purple-300" />
                       </div>
-                      <h3 className="text-sm font-bold uppercase tracking-tight">{t('feature_lab')}</h3>
+                      <h3 className="text-sm font-black uppercase tracking-tight">{t('feature_lab')}</h3>
                     </div>
                     <p className="text-xs text-slate-400 mb-8 leading-relaxed font-medium">Have an idea for a tool that would help your studio? Suggest it below.</p>
-                    <Button
-                      className="w-full bg-white/10 hover:bg-white/20 text-white border border-white/10 h-11 text-[10px] font-bold uppercase tracking-widest rounded-xl transition-all"
+                    <motion.button
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.98 }}
+                      className="w-full bg-white/10 hover:bg-white/20 text-white border border-white/10 h-12 text-[10px] font-black uppercase tracking-widest rounded-xl transition-all backdrop-blur-md"
                       onClick={() => setIsFeatureModalOpen(true)}
                     >
                       {t('request_feature')}
-                    </Button>
+                    </motion.button>
                   </div>
-                  <div className="absolute -right-10 -bottom-10 w-40 h-40 bg-blue-500/10 rounded-full blur-[60px] group-hover:bg-blue-500/20 transition-all"></div>
-                </div>
+                </motion.div>
 
                 {/* Customize Layout Widget */}
-                <div className="border-2 border-dashed border-slate-200 rounded-[2rem] p-10 flex flex-col items-center justify-center text-center bg-white h-auto transition-all hover:border-slate-400 hover:bg-slate-50/30 group">
-                  <div className="h-14 w-14 bg-slate-50 rounded-2xl border border-slate-100 flex items-center justify-center mb-6 shadow-sm text-slate-400 group-hover:text-slate-900 group-hover:rotate-12 transition-all">
-                    <LayoutDashboard size={28} strokeWidth={2.5} />
+                <motion.div variants={itemVariants} className="border-2 border-dashed border-slate-200 rounded-[2.5rem] p-10 flex flex-col items-center justify-center text-center bg-white/50 h-auto transition-all hover:border-slate-400 hover:bg-slate-50 group cursor-pointer hover:shadow-xl hover:shadow-slate-200/50">
+                  <div className="h-16 w-16 bg-white rounded-2xl border border-slate-200 flex items-center justify-center mb-6 shadow-sm text-slate-400 group-hover:text-indigo-600 group-hover:border-indigo-100 group-hover:rotate-12 transition-all">
+                    <LayoutDashboard size={32} strokeWidth={1.5} />
                   </div>
-                  <h4 className="text-sm font-bold text-slate-900 uppercase tracking-tight">{t('customize_layout')}</h4>
+                  <h4 className="text-sm font-black text-slate-900 uppercase tracking-tight">{t('customize_layout')}</h4>
                   <p className="text-xs text-slate-400 mt-2 mb-8 max-w-[200px] leading-relaxed font-medium">Rearrange widgets to suit your specific workflow.</p>
                   <Button variant="outline" className="h-10 text-[10px] font-bold uppercase tracking-widest px-8 rounded-xl border-slate-200 hover:bg-white hover:shadow-lg transition-all">Edit Dashboard</Button>
-                </div>
+                </motion.div>
               </div>
             </div>
-          </div>
+          </motion.div>
         </main>
       </div>
 
@@ -559,7 +669,7 @@ const DashboardPage: React.FC = () => {
             value={newTicket.subject}
             onChange={e => setNewTicket({ ...newTicket, subject: e.target.value })}
             required
-            className="font-bold"
+            className="font-bold h-12"
           />
 
           <div className="grid grid-cols-2 gap-6">
@@ -572,6 +682,7 @@ const DashboardPage: React.FC = () => {
                 { label: 'Billing / Account', value: 'Billing' },
                 { label: 'Other', value: 'Other' }
               ]}
+              className="font-bold h-12"
             />
             <Select
               label={t('ticket_priority')}
@@ -582,6 +693,7 @@ const DashboardPage: React.FC = () => {
                 { label: 'Medium', value: 'Medium' },
                 { label: 'High', value: 'High' }
               ]}
+              className="font-bold h-12"
             />
           </div>
 
@@ -590,7 +702,7 @@ const DashboardPage: React.FC = () => {
             placeholder="Describe what's happening..."
             value={newTicket.description}
             onChange={e => setNewTicket({ ...newTicket, description: e.target.value })}
-            className="font-medium"
+            className="font-medium min-h-[100px]"
           />
 
           <TextArea
@@ -603,12 +715,12 @@ const DashboardPage: React.FC = () => {
 
           {/* Media Attachment Field */}
           <div className="space-y-1.5 text-start">
-            <label className="text-sm font-medium leading-none text-slate-700 block uppercase tracking-wider">Attach Media</label>
+            <label className="text-xs font-bold leading-none text-slate-700 block uppercase tracking-wider">Attach Media</label>
             <div
               onClick={() => ticketMediaRef.current?.click()}
               className={cn(
-                "border-2 border-dashed rounded-xl p-4 flex flex-col items-center justify-center cursor-pointer transition-all hover:bg-slate-50",
-                newTicket.media ? "border-blue-500 bg-blue-50/30" : "border-slate-200"
+                "border-2 border-dashed rounded-2xl p-6 flex flex-col items-center justify-center cursor-pointer transition-all hover:bg-slate-50 group",
+                newTicket.media ? "border-blue-500 bg-blue-50/30" : "border-slate-200 hover:border-slate-400"
               )}
             >
               <input
@@ -621,10 +733,10 @@ const DashboardPage: React.FC = () => {
               {newTicket.media ? (
                 <div className="flex items-center justify-between w-full">
                   <div className="flex items-center gap-3">
-                    <div className="p-2 bg-white rounded-lg shadow-sm border border-slate-100">
-                      {newTicket.media.type.startsWith('image') ? <ImageIcon size={16} className="text-blue-500" /> : <Film size={16} className="text-purple-500" />}
+                    <div className="p-3 bg-white rounded-xl shadow-sm border border-slate-100">
+                      {newTicket.media.type.startsWith('image') ? <ImageIcon size={20} className="text-blue-500" /> : <Film size={20} className="text-purple-500" />}
                     </div>
-                    <div className="min-w-0">
+                    <div className="min-w-0 text-start">
                       <p className="text-xs font-bold text-slate-900 truncate max-w-[200px]">{newTicket.media.name}</p>
                       <p className="text-[10px] text-slate-400 font-medium uppercase">{formatBytes(newTicket.media.size)}</p>
                     </div>
@@ -632,15 +744,17 @@ const DashboardPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={(e) => { e.stopPropagation(); removeTicketMedia(); }}
-                    className="p-1.5 hover:bg-white rounded-lg text-slate-400 hover:text-red-500 transition-colors"
+                    className="p-2 hover:bg-white rounded-xl text-slate-400 hover:text-red-500 transition-colors"
                   >
-                    <X size={16} />
+                    <X size={18} />
                   </button>
                 </div>
               ) : (
                 <div className="flex flex-col items-center gap-2 py-2">
-                  <Paperclip size={20} className="text-slate-300" />
-                  <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">Upload Screenshot or Video</p>
+                   <div className="w-10 h-10 bg-slate-50 rounded-xl flex items-center justify-center text-slate-400 group-hover:text-slate-600 transition-colors">
+                      <Paperclip size={20} />
+                   </div>
+                  <p className="text-xs font-black text-slate-500 uppercase tracking-widest mt-2">Upload Screenshot or Video</p>
                   <p className="text-[10px] text-slate-400 font-medium">PNG, JPG, MP4 up to 10MB</p>
                 </div>
               )}
@@ -648,7 +762,7 @@ const DashboardPage: React.FC = () => {
           </div>
 
           <div className="pt-6 flex flex-col sm:flex-row gap-4">
-            <button type="button" onClick={() => setIsTicketModalOpen(false)} className="flex-1 text-[11px] font-bold text-slate-400 uppercase tracking-widest hover:text-slate-600 transition-colors">Cancel</button>
+            <button type="button" onClick={() => setIsTicketModalOpen(false)} className="flex-1 text-[11px] font-bold text-slate-400 uppercase tracking-widest hover:text-slate-600 transition-colors h-12">Cancel</button>
             <Button type="submit" className="flex-1 bg-[#0F172A] h-12 text-[11px] font-bold uppercase tracking-widest rounded-xl shadow-xl">{t('submit_ticket')}</Button>
           </div>
         </form>
@@ -662,13 +776,13 @@ const DashboardPage: React.FC = () => {
         className="max-w-3xl w-full"
         contentClassName="p-0 overflow-hidden flex flex-col h-[85vh]"
       >
-        <div className="flex-1 overflow-y-auto custom-scrollbar p-5 md:p-8 space-y-6 bg-slate-50/30">
+        <div className="flex-1 overflow-y-auto custom-scrollbar p-5 md:p-8 space-y-6 bg-slate-50/50">
           {/* Header Info - Responsive & Clean */}
           <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
             <div className="text-start space-y-2 min-w-0 flex-1">
-              <h2 className="text-xl md:text-2xl font-bold text-slate-900 tracking-tight break-words">{viewingTicket?.subject}</h2>
+              <h2 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight break-words">{viewingTicket?.subject}</h2>
               <div className="flex flex-wrap items-center gap-2 text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                <span className="bg-slate-100 px-2 py-1 rounded border border-slate-200">{viewingTicket?.category}</span>
+                <span className="bg-white px-2 py-1 rounded border border-slate-200">{viewingTicket?.category}</span>
                 <span className="hidden sm:inline opacity-30">•</span>
                 <span className="flex items-center gap-1"><Clock size={10} /> {viewingTicket?.date}</span>
                 <span className="hidden sm:inline opacity-30">•</span>
@@ -683,7 +797,7 @@ const DashboardPage: React.FC = () => {
               </div>
             </div>
             <div className={cn(
-              "px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest shadow-sm self-start sm:self-auto",
+              "px-4 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest shadow-sm self-start sm:self-auto",
               viewingTicket?.status === 'Open' ? "bg-blue-600 text-white" : "bg-emerald-600 text-white"
             )}>
               {viewingTicket?.status}
@@ -828,7 +942,7 @@ const DashboardPage: React.FC = () => {
             value={featureForm.title}
             onChange={e => setFeatureForm({ ...featureForm, title: e.target.value })}
             required
-            className="font-bold"
+            className="font-bold h-12"
           />
 
           <TextArea
@@ -837,7 +951,7 @@ const DashboardPage: React.FC = () => {
             value={featureForm.description}
             onChange={e => setFeatureForm({ ...featureForm, description: e.target.value })}
             required
-            className="font-medium"
+            className="font-medium min-h-[100px]"
           />
 
           <TextArea
@@ -849,7 +963,7 @@ const DashboardPage: React.FC = () => {
           />
 
           <div className="pt-6 flex flex-col sm:flex-row gap-4">
-            <button type="button" onClick={() => setIsFeatureModalOpen(false)} className="flex-1 text-[11px] font-bold text-slate-400 uppercase tracking-widest hover:text-slate-600 transition-colors">Cancel</button>
+            <button type="button" onClick={() => setIsFeatureModalOpen(false)} className="flex-1 text-[11px] font-bold text-slate-400 uppercase tracking-widest hover:text-slate-600 transition-colors h-12">Cancel</button>
             <Button
               type="submit"
               className="flex-1 bg-[#0F172A] h-12 text-[11px] font-bold uppercase tracking-widest rounded-xl shadow-xl"
@@ -864,22 +978,27 @@ const DashboardPage: React.FC = () => {
   );
 };
 
-const MetricCard = ({ icon, iconBg, value, label, badge, badgeColor, subtext }: any) => {
+const MetricCard = ({ icon, iconBg, value, label, badge, badgeColor, subtext, delay }: any) => {
   const { isRTL } = useTranslation();
   return (
-    <Card className="p-8 flex flex-col justify-between h-44 hover:shadow-2xl transition-all duration-500 text-start group border-none shadow-sm bg-white rounded-[2.5rem]">
-      <div className="flex justify-between items-start">
-        <div className={cn("w-12 h-12 rounded-2xl flex items-center justify-center transition-all group-hover:scale-110 duration-500 shadow-sm border border-slate-100", iconBg)}>{icon}</div>
-        {badge && <span className={cn("text-[9px] font-bold px-3 py-1.5 rounded-lg ms-2 whitespace-nowrap uppercase tracking-[0.15em] shadow-sm", badgeColor)}>{badge}</span>}
+    <motion.div variants={itemVariants}>
+    <Card className="p-8 flex flex-col justify-between h-48 hover:shadow-2xl transition-all duration-500 text-start group border-none shadow-xl shadow-slate-200/40 bg-white rounded-[2.5rem] relative overflow-hidden">
+       {/* Card Hover Gradient */}
+       <div className="absolute top-0 right-0 w-32 h-32 bg-slate-50/50 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity" />
+
+      <div className="flex justify-between items-start relative z-10">
+        <div className={cn("w-14 h-14 rounded-2xl flex items-center justify-center transition-all group-hover:scale-110 duration-500 shadow-sm border border-slate-100", iconBg)}>{icon}</div>
+        {badge && <span className={cn("text-[9px] font-black px-3 py-1.5 rounded-lg ms-2 whitespace-nowrap uppercase tracking-[0.15em] shadow-sm", badgeColor)}>{badge}</span>}
       </div>
-      <div>
+      <div className="relative z-10">
         <div className={`flex items-baseline ${isRTL ? 'space-x-reverse' : ''} space-x-2`}>
-          <h3 className="text-3xl font-bold text-slate-900 leading-none tracking-tight">{value}</h3>
-          {subtext && <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-widest font-mono">{subtext}</span>}
+          <h3 className="text-4xl font-black text-slate-900 leading-none tracking-tight">{value}</h3>
+          {subtext && <span className="text-[10px] text-slate-400 font-bold uppercase tracking-widest font-mono">{subtext}</span>}
         </div>
-        <p className="text-[10px] text-slate-400 font-bold mt-2 uppercase tracking-[0.2em]">{label}</p>
+        <p className="text-[10px] text-slate-400 font-black mt-3 uppercase tracking-[0.2em]">{label}</p>
       </div>
     </Card>
+    </motion.div>
   );
 }
 
