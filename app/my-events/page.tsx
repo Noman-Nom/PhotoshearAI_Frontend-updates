@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   Plus,
   Search,
@@ -10,7 +11,11 @@ import {
   LayoutGrid,
   Check,
   X,
-  Loader2
+  Loader2,
+  Calendar,
+  Image as ImageIcon,
+  Video,
+  HardDrive
 } from 'lucide-react';
 import { Sidebar } from '../../components/shared/Sidebar';
 import { Button } from '../../components/ui/Button';
@@ -28,6 +33,26 @@ import { useTranslation } from '../../contexts/LanguageContext';
 import { SkeletonEventCard } from '../../components/ui/Skeleton';
 import { collaboratorsApi } from '../../services/eventsApi';
 import { useToast } from '../../contexts/ToastContext';
+
+// Animation Variants
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.05
+    }
+  }
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 20 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { type: "spring", stiffness: 300, damping: 24 }
+  }
+};
 
 const MyEventsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -141,42 +166,49 @@ const MyEventsPage: React.FC = () => {
   );
 
   return (
-    <div className="flex h-screen bg-white overflow-hidden font-sans">
+    <div className="flex h-screen bg-slate-50 overflow-hidden font-sans relative">
+       {/* Ambient Background */}
+       <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
+        <div className="absolute top-[-20%] right-[-10%] w-[800px] h-[800px] bg-purple-300/30 rounded-full blur-[120px] mix-blend-multiply opacity-100 animate-pulse" />
+        <div className="absolute bottom-[-20%] left-[-10%] w-[600px] h-[600px] bg-blue-300/30 rounded-full blur-[100px] mix-blend-multiply opacity-100 animate-pulse" style={{ animationDelay: '2s' }} />
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px]" />
+      </div>
+
       <Sidebar />
-      <div className="flex-1 flex flex-col h-full overflow-hidden">
-        <header className="bg-white px-4 md:px-8 pt-6 md:pt-8 pb-4 md:pb-6 border-b border-slate-100">
-          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4 mb-4 md:mb-6">
+      <div className="flex-1 flex flex-col h-full overflow-hidden relative z-10">
+        <header className="px-6 md:px-8 pt-6 md:pt-8 pb-4 md:pb-6 bg-white/70 backdrop-blur-md border-b border-white/20 sticky top-0 z-20">
+          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4 mb-6">
             <div className="text-start">
-              <h1 className="text-lg md:text-xl font-bold text-slate-900">{t('my_events_title')}</h1>
-              <p className="text-xs md:text-sm text-slate-500">{t('my_events_subtitle')}</p>
+              <h1 className="text-xl md:text-2xl font-bold bg-gradient-to-r from-slate-900 to-slate-700 bg-clip-text text-transparent">{t('my_events_title')}</h1>
+              <p className="text-xs md:text-sm text-slate-500 mt-1 font-medium">{t('my_events_subtitle')}</p>
             </div>
             {can('event_add') && (
-              <Button onClick={() => navigate('/create-event')} className="bg-[#0F172A] text-white font-bold h-10 md:h-11 px-4 md:px-6 shadow-md hover:bg-slate-800 text-sm w-full sm:w-auto">
+              <Button onClick={() => navigate('/create-event')} className="bg-slate-900 text-white font-bold h-11 px-6 shadow-lg shadow-slate-200 hover:bg-slate-800 hover:shadow-xl transition-all duration-300 rounded-xl text-sm w-full sm:w-auto">
                 <Plus className={isRTL ? "ml-2" : "mr-2"} size={18} strokeWidth={3} /> {t('add_new_event')}
               </Button>
             )}
           </div>
 
           <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 md:gap-4">
-            <div className="relative flex-1 min-w-0 sm:min-w-[200px] md:min-w-[300px] max-w-sm">
-              <Search className={cn("absolute top-1/2 -translate-y-1/2 text-slate-400", isRTL ? "right-3" : "left-3")} size={18} />
+            <div className="relative flex-1 min-w-0 sm:min-w-[200px] md:min-w-[300px] max-w-sm group">
+              <Search className={cn("absolute top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-500 transition-colors", isRTL ? "right-3" : "left-3")} size={18} />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 placeholder={t('search_events_placeholder')}
-                className={cn("w-full py-2.5 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-slate-900 transition-all text-start", isRTL ? "pr-10 pl-4" : "pl-10 pr-4")}
+                className={cn("w-full py-2.5 bg-white/50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-100 focus:border-blue-400 transition-all text-start placeholder:text-slate-400 font-medium", isRTL ? "pr-10 pl-4" : "pl-10 pr-4")}
               />
             </div>
 
-            <div className="flex items-center bg-slate-100 p-1 rounded-lg overflow-x-auto">
+            <div className="flex items-center bg-white/50 p-1.5 rounded-xl border border-slate-200/60 overflow-x-auto shadow-sm">
               {(['All', 'Published', 'Draft'] as const).map(f => (
                 <button
                   key={f}
                   onClick={() => setFilter(f)}
                   className={cn(
-                    "px-3 md:px-4 py-1.5 text-[9px] md:text-[10px] font-black uppercase tracking-widest rounded-md transition-all whitespace-nowrap",
-                    filter === f ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
+                    "px-4 py-1.5 text-[10px] md:text-[11px] font-bold uppercase tracking-widest rounded-lg transition-all whitespace-nowrap",
+                    filter === f ? "bg-white text-slate-900 shadow-sm border border-slate-100" : "text-slate-500 hover:text-slate-700 hover:bg-white/50"
                   )}
                 >
                   {t(f.toLowerCase())}
@@ -187,81 +219,101 @@ const MyEventsPage: React.FC = () => {
             <div className="flex-1 hidden sm:block" />
 
             <div className="flex items-center gap-2">
-              <button className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-3 md:px-4 py-2 border border-slate-200 rounded-lg text-[10px] md:text-xs font-bold text-slate-700 bg-white hover:bg-slate-50 uppercase tracking-wider">
+              <button className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 border border-slate-200/60 rounded-xl text-[10px] md:text-xs font-bold text-slate-600 bg-white/50 hover:bg-white hover:border-slate-300 hover:shadow-sm uppercase tracking-wider transition-all">
                 <LayoutGrid size={14} className="text-slate-400" />
                 <span className="hidden sm:inline">{t('sort_newest')}</span>
                 <ChevronDown size={14} className="text-slate-400" />
               </button>
 
-              <div className="flex items-center border border-slate-200 rounded-lg overflow-hidden bg-white shadow-sm">
+              <div className="flex items-center border border-slate-200/60 rounded-xl overflow-hidden bg-white/50 shadow-sm p-1 gap-1">
                 <button
                   onClick={() => setViewMode('Grid')}
-                  className={cn("p-2 transition-colors", viewMode === 'Grid' ? "bg-slate-900 text-white" : "text-slate-400 hover:bg-slate-50")}
+                  className={cn("p-2 transition-all rounded-lg", viewMode === 'Grid' ? "bg-white text-blue-600 shadow-sm" : "text-slate-400 hover:bg-white/50 hover:text-slate-600")}
                 >
-                  <Grid size={16} />
+                  <Grid size={18} />
                 </button>
                 <button
                   onClick={() => setViewMode('List')}
-                  className={cn("p-2 transition-colors", viewMode === 'List' ? "bg-slate-900 text-white" : "text-slate-400 hover:bg-slate-50")}
+                  className={cn("p-2 transition-all rounded-lg", viewMode === 'List' ? "bg-white text-blue-600 shadow-sm" : "text-slate-400 hover:bg-white/50 hover:text-slate-600")}
                 >
-                  <List size={16} />
+                  <List size={18} />
                 </button>
               </div>
             </div>
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8 bg-slate-50/20 pb-24 md:pb-8">
+        <main className="flex-1 overflow-y-auto px-6 md:px-8 pb-24 md:pb-8 custom-scrollbar">
           {isLoading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-8 py-6">
               {[1, 2, 3, 4, 5, 6].map(i => (
                 <SkeletonEventCard key={i} />
               ))}
             </div>
           ) : viewMode === 'Grid' ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
-              <button
+            <motion.div 
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8 py-6"
+              variants={containerVariants}
+              initial="hidden"
+              animate="visible"
+            >
+              <motion.button
+                variants={itemVariants}
                 onClick={() => navigate('/create-event')}
-                className="group bg-white rounded-[2rem] border-2 border-dashed border-slate-200 flex flex-col items-center justify-center aspect-square transition-all hover:border-slate-400 hover:shadow-xl"
+                className="group relative bg-white/40 backdrop-blur-sm rounded-[2.5rem] border-2 border-dashed border-slate-300 flex flex-col items-center justify-center aspect-square transition-all duration-300 hover:border-blue-400 hover:bg-blue-50/30 overflow-hidden"
               >
-                <div className="w-16 h-16 rounded-full bg-slate-50 border border-slate-100 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                  <Plus size={32} className="text-slate-300" />
+                <div className="w-20 h-20 rounded-[1.5rem] bg-white shadow-lg shadow-slate-200/50 flex items-center justify-center mb-6 z-10 group-hover:scale-110 group-hover:-translate-y-1 transition-all duration-300 border border-slate-100">
+                  <Plus size={32} className="text-slate-400 group-hover:text-blue-500 transition-colors" />
                 </div>
-                <h4 className="font-black text-slate-900 text-lg">{t('add_new_event')}</h4>
-                <p className="text-sm text-slate-400 mt-1">{t('start_new_collection')}</p>
-              </button>
+                <h4 className="font-black text-slate-700 text-lg z-10 group-hover:text-blue-600 transition-colors">{t('add_new_event')}</h4>
+                <p className="text-sm text-slate-400 mt-2 font-medium z-10 max-w-[80%] text-center leading-relaxed">{t('start_new_collection')}</p>
+                
+                {/* Decorative background circle */}
+                <div className="absolute inset-0 bg-gradient-to-tr from-blue-50/0 via-transparent to-blue-50/0 group-hover:from-blue-500/5 group-hover:to-purple-500/5 transition-all duration-500" />
+              </motion.button>
 
               {filteredEvents.map(event => (
-                <EventCard
-                  key={event.id}
-                  event={event}
-                  onDelete={handleDeleteClick}
-                  onEdit={id => navigate(`/create-event?id=${id}`)}
-                  onAddCollaborator={handleOpenCollaboratorModal}
-                  onShare={id => navigate(`/share-event/${id}`)}
-                  onUpload={handleUploadClick}
-                />
+                <motion.div key={event.id} variants={itemVariants}>
+                  <EventCard
+                    event={event}
+                    onDelete={handleDeleteClick}
+                    onEdit={id => navigate(`/create-event?id=${id}`)}
+                    onAddCollaborator={handleOpenCollaboratorModal}
+                    onShare={id => navigate(`/share-event/${id}`)}
+                    onUpload={handleUploadClick}
+                  />
+                </motion.div>
               ))}
-            </div>
+            </motion.div>
           ) : (
-            <div className="flex flex-col gap-4">
+            <motion.div 
+              className="flex flex-col gap-4 py-6"
+              variants={containerVariants}
+              initial="hidden"
+              animate="visible"
+            >
               {filteredEvents.map(event => (
-                <EventListItem
-                  key={event.id}
-                  event={event}
-                  onDelete={handleDeleteClick}
-                  onEdit={id => navigate(`/create-event?id=${id}`)}
-                  onAddCollaborator={handleOpenCollaboratorModal}
-                  onShare={id => navigate(`/share-event/${id}`)}
-                  onUpload={handleUploadClick}
-                />
+                <motion.div key={event.id} variants={itemVariants}>
+                  <EventListItem
+                    event={event}
+                    onDelete={handleDeleteClick}
+                    onEdit={id => navigate(`/create-event?id=${id}`)}
+                    onAddCollaborator={handleOpenCollaboratorModal}
+                    onShare={id => navigate(`/share-event/${id}`)}
+                    onUpload={handleUploadClick}
+                  />
+                </motion.div>
               ))}
               {filteredEvents.length === 0 && (
-                <div className="text-center py-20 text-slate-400">
-                  {t('no_events_found')}
+                <div className="col-span-full py-20 flex flex-col items-center justify-center text-center">
+                   <div className="w-24 h-24 bg-slate-50 rounded-full flex items-center justify-center mb-6">
+                      <Search size={40} className="text-slate-300" />
+                   </div>
+                   <h3 className="text-lg font-bold text-slate-900 mb-2">No events found</h3>
+                   <p className="text-slate-500 max-w-xs">{t('no_events_found')}</p>
                 </div>
               )}
-            </div>
+            </motion.div>
           )}
         </main>
       </div>
@@ -270,13 +322,14 @@ const MyEventsPage: React.FC = () => {
         isOpen={isCollaboratorModalOpen}
         onClose={() => setIsCollaboratorModalOpen(false)}
         title={t('add_collaborator_modal_title')}
+        className="max-w-md"
       >
         <div className="space-y-4">
           <div className="relative">
             <Search className={cn("absolute top-1/2 -translate-y-1/2 text-slate-400", isRTL ? "right-3" : "left-3")} size={16} />
-            <input type="text" placeholder={t('search_team_members_placeholder')} value={collaboratorSearch} onChange={e => setCollaboratorSearch(e.target.value)} className={cn("w-full py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-start", isRTL ? "pr-10 pl-4" : "pl-10 pr-4")} />
+            <input type="text" placeholder={t('search_team_members_placeholder')} value={collaboratorSearch} onChange={e => setCollaboratorSearch(e.target.value)} className={cn("w-full py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-start font-medium focus:bg-white transition-colors", isRTL ? "pr-10 pl-4" : "pl-10 pr-4")} />
           </div>
-          <div className="max-h-60 overflow-y-auto divide-y divide-slate-50">
+          <div className="max-h-60 overflow-y-auto divide-y divide-slate-50 custom-scrollbar pr-2">
             {filteredTeamMembers.map(member => {
               const isAdded = member.allowedEventIds?.includes(targetCollaboratorEvent?.id || '') ||
                 targetCollaboratorEvent?.collaborators.some(url =>
@@ -284,50 +337,72 @@ const MyEventsPage: React.FC = () => {
                 );
 
               return (
-                <div key={member.id} className="py-3 flex items-center justify-between">
+                <div key={member.id} className="py-3 flex items-center justify-between group hover:bg-slate-50 rounded-lg px-2 -mx-2 transition-colors">
                   <div className="flex items-center gap-3 text-start">
-                    <div className={cn("w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-bold", member.avatarColor)}>{member.initials}</div>
-                    <div><h4 className="text-xs font-bold text-slate-900">{member.firstName} {member.lastName}</h4><p className="text-[10px] text-slate-500">{member.email}</p></div>
+                    <div className={cn("w-9 h-9 rounded-full flex items-center justify-center text-[10px] font-bold shadow-sm", member.avatarColor)}>{member.initials}</div>
+                    <div>
+                        <h4 className="text-xs font-bold text-slate-900 group-hover:text-blue-600 transition-colors">{member.firstName} {member.lastName}</h4>
+                        <p className="text-[10px] text-slate-500 font-medium">{member.email}</p>
+                    </div>
                   </div>
 
                   {isAdded ? (
                     <div className="flex items-center gap-2">
-                      <div className="flex items-center gap-1 text-[10px] font-bold text-emerald-600 px-3 py-1 bg-emerald-50 rounded-lg">
-                        <Check size={12} />
+                      <div className="flex items-center gap-1 text-[10px] font-bold text-emerald-600 px-2.5 py-1 bg-emerald-50 rounded-lg">
+                        <Check size={12} strokeWidth={3} />
                         {t('added_label')}
                       </div>
                       <button
                         onClick={() => handleRemoveCollaborator(member)}
-                        className="p-1.5 text-slate-400 hover:text-red-600 transition-colors bg-slate-50 hover:bg-red-50 rounded-md"
-                        title="Remove from event"
+                        className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 transition-colors"
                       >
-                        <X size={14} />
+                         <X size={14} />
                       </button>
                     </div>
                   ) : (
-                    <button
-                      onClick={() => handleAddCollaborator(member)}
-                      className="text-[10px] font-bold text-blue-600 hover:text-blue-800 transition-colors bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg"
-                    >
-                      {t('add_to_event_btn')}
-                    </button>
+                     <button 
+                        onClick={() => handleAddCollaborator(member)}
+                        className="px-3 py-1.5 bg-slate-900 text-white rounded-lg text-[10px] font-bold hover:bg-slate-800 transition-colors shadow-sm"
+                     >
+                        {t('add_btn')}
+                     </button>
                   )}
                 </div>
               );
             })}
+             {filteredTeamMembers.length === 0 && (
+                <div className="py-8 text-center text-xs text-slate-400 font-medium">No team members found</div>
+             )}
           </div>
         </div>
       </Modal>
 
-      <Modal isOpen={isDeleteModalOpen} onClose={() => setIsDeleteModalOpen(false)} title={t('delete_event_modal_title')}>
-        <div className="text-center py-4">
-          <AlertTriangle className="w-12 h-12 text-red-500 mx-auto mb-4" />
-          <p className="text-sm text-slate-500">{t('delete_event_confirm_text')}</p>
-          <div className="flex gap-4 mt-8">
-            <Button variant="outline" className="flex-1 font-bold" onClick={() => setIsDeleteModalOpen(false)}>{t('cancel')}</Button>
-            <Button className="flex-1 bg-red-600 text-white font-bold" onClick={confirmDelete}>{t('delete')}</Button>
-          </div>
-        </div>
+      {/* Delete Confirmation Modal */}
+      <Modal
+         isOpen={isDeleteModalOpen}
+         onClose={() => setIsDeleteModalOpen(false)}
+         title="Delete Event"
+         className="max-w-sm"
+      >
+         <div className="text-center">
+            <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-4">
+               <AlertTriangle size={32} className="text-red-500" />
+            </div>
+            <h3 className="text-lg font-bold text-slate-900 mb-2">Are you sure?</h3>
+            <p className="text-sm text-slate-500 mb-8 leading-relaxed">
+               This will permanently delete this event and all its associated media. This action cannot be undone.
+            </p>
+            <div className="flex items-center gap-3">
+               <Button variant="outline" onClick={() => setIsDeleteModalOpen(false)} className="flex-1 rounded-xl h-11 text-xs font-bold">Cancel</Button>
+               <Button 
+                  onClick={confirmDelete} 
+                  isLoading={isDeleting}
+                  className="flex-1 bg-red-500 hover:bg-red-600 text-white rounded-xl h-11 text-xs font-bold border-none shadow-lg shadow-red-200"
+               >
+                  Delete Event
+               </Button>
+            </div>
+         </div>
       </Modal>
     </div>
   );

@@ -1,6 +1,6 @@
-
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowRight,
   Calendar,
@@ -21,7 +21,8 @@ import {
   Facebook,
   Youtube,
   Plus,
-  Info
+  Info,
+  ChevronLeft
 } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -37,6 +38,8 @@ import { useTranslation } from '../../contexts/LanguageContext';
 import { useBranding } from '../../contexts/BrandingContext';
 import { useEvents } from '../../contexts/EventsContext';
 import { addSimulatedEmail } from '../../constants';
+// Note: EMAIL_REGEX should be imported from validators. If not available, we'll define it locally or import if known.
+// Assuming it exists as per previous file content.
 import { EMAIL_REGEX } from '../../utils/validators';
 import { uploadAsset } from '../../utils/api';
 import { GridPosition, getAbsolutePosition, getGradientClass, getTextAlignment } from '../../utils/positionHelpers';
@@ -45,19 +48,37 @@ import { PositionSelector } from '../../components/shared/PositionSelector';
 import { useFileUpload } from '../../hooks/useFileUpload';
 import { ModernInput } from '../../components/ui/ModernInput';
 
+// Define FieldLabel component inline or import if it was external, but it was inline in the previous file.
 const FieldLabel = ({ children, optional }: { children?: React.ReactNode, optional?: boolean }) => {
   const { t } = useTranslation();
   return (
-    <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">
+    <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-2">
       {children}
-      {optional && <span className="text-slate-400 font-normal normal-case ml-1">({t('draft')})</span>}
+      {optional && <span className="text-slate-400 font-normal normal-case ml-2 opacity-70">({t('draft')})</span>}
     </label>
   );
 };
 
+// Animation Variants
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.1,
+      delayChildren: 0.1
+    }
+  }
+};
 
-
-
+const itemVariants = {
+  hidden: { opacity: 0, y: 20 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { type: "spring", stiffness: 300, damping: 24 }
+  }
+};
 
 const CreateEventPage: React.FC = () => {
   const navigate = useNavigate();
@@ -88,7 +109,6 @@ const CreateEventPage: React.FC = () => {
 
   /* eslint-disable @typescript-eslint/no-unused-vars */
   const { activeItems: availableBranding, createItem } = useBranding();
-  // const [availableBranding, setAvailableBranding] = useState<BrandingItem[]>([]);
   /* eslint-enable @typescript-eslint/no-unused-vars */
 
   const [selectedBrandingId, setSelectedBrandingId] = useState<string>('');
@@ -113,13 +133,6 @@ const CreateEventPage: React.FC = () => {
   // File Upload State
   // Event Cover Upload Hook
   const coverUpload = useFileUpload({ accept: ['image/*'] });
-
-  // Removed local storage loading effect
-  /*
-  useEffect(() => {
-    loadBrandingItems();
-  }, [loadBrandingItems]);
-  */
 
   useEffect(() => {
     const loadEventData = async () => {
@@ -156,8 +169,6 @@ const CreateEventPage: React.FC = () => {
     loadEventData();
   }, [isEditMode, eventId, getEventById]);
 
-
-
   const clearError = (field: string) => {
     if (errors[field]) {
       setErrors(prev => {
@@ -167,12 +178,6 @@ const CreateEventPage: React.FC = () => {
       });
     }
   };
-
-
-
-
-
-
 
   const handleSaveBranding = async () => {
     if (!newBrandName.trim()) return;
@@ -227,7 +232,6 @@ const CreateEventPage: React.FC = () => {
     setNewBrandWebsite('');
     setNewBrandInstagram('');
     setNewBrandFacebook('');
-    setNewBrandYoutube('');
     setNewBrandYoutube('');
     logoUpload.removeFile();
     setWatermarkPosition('top-right');
@@ -335,41 +339,80 @@ const CreateEventPage: React.FC = () => {
   };
 
   return (
-    <div className="flex h-screen bg-white overflow-hidden font-sans">
+    <div className="flex h-screen bg-slate-50 overflow-hidden font-sans relative">
+      {/* Ambient Background */}
+      <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
+        <div className="absolute top-[-20%] right-[-10%] w-[800px] h-[800px] bg-purple-300/30 rounded-full blur-[120px] mix-blend-multiply opacity-100 animate-pulse" />
+        <div className="absolute bottom-[-20%] left-[-10%] w-[600px] h-[600px] bg-blue-300/30 rounded-full blur-[100px] mix-blend-multiply opacity-100 animate-pulse" style={{ animationDelay: '2s' }} />
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px]" />
+      </div>
+
       <Sidebar />
-      <div className="flex-1 flex flex-col h-full overflow-hidden relative">
-        <header className="flex-shrink-0 bg-white z-10">
-          <div className="max-w-7xl mx-auto px-8 pt-8 pb-6 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-            <div className="text-start">
-              <h1 className="text-xl font-bold text-slate-900">{isEditMode ? t('edit_event_title') : t('add_new_event_title')}</h1>
-              <p className="text-sm text-slate-500 mt-1">
-                {isEditMode ? t('edit_event_subtitle') : t('add_new_event_subtitle')}
-              </p>
+      
+      <div className="flex-1 flex flex-col h-full overflow-hidden relative z-10">
+        <header className="flex-shrink-0 bg-white/70 backdrop-blur-md border-b border-white/20 z-20 sticky top-0">
+          <div className="max-w-7xl mx-auto px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <button 
+                onClick={() => navigate('/my-events')}
+                className="p-2 -ml-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors"
+                title="Back to Events"
+              >
+                <ChevronLeft size={20} />
+              </button>
+              <div className="text-start">
+                <h1 className="text-xl font-bold bg-gradient-to-r from-slate-900 to-slate-700 bg-clip-text text-transparent">
+                  {isEditMode ? t('edit_event_title') : t('add_new_event_title')}
+                </h1>
+                <p className="text-sm text-slate-500">
+                  {isEditMode ? t('edit_event_subtitle') : t('add_new_event_subtitle')}
+                </p>
+              </div>
             </div>
-            <div className="flex items-center space-x-3 self-start sm:self-auto">
-              <button onClick={() => navigate('/my-events')} className="text-sm font-medium text-slate-600 hover:text-slate-900 px-4 py-2 rounded-md hover:bg-slate-50 transition-colors">{t('cancel')}</button>
+            <div className="flex items-center space-x-3 self-end sm:self-auto">
+              <button 
+                onClick={() => navigate('/my-events')} 
+                className="text-sm font-semibold text-slate-500 hover:text-slate-800 px-4 py-2 rounded-lg hover:bg-slate-100/50 transition-colors"
+              >
+                {t('cancel')}
+              </button>
               <Button
-                className="bg-[#0F172A] hover:bg-[#1E293B] text-white px-4 sm:px-5 rounded-md whitespace-nowrap"
+                className="bg-slate-900 hover:bg-slate-800 text-white px-6 py-2.5 rounded-xl shadow-lg shadow-slate-200 hover:shadow-xl transition-all duration-300"
                 onClick={handleSave}
                 isLoading={isSaving}
               >
-                {isEditMode ? (<>{t('save_changes')} <Save size={16} className={isRTL ? "mr-2" : "ml-2"} /></>) : (<>{t('add_event_btn')} <ArrowRight size={16} className={cn(isRTL ? "mr-2" : "ml-2", isRTL && "rotate-180")} /></>)}
+                {isEditMode ? (
+                  <span className="flex items-center gap-2">{t('save_changes')} <Save size={16} className={isRTL ? "order-first" : ""} /></span>
+                ) : (
+                  <span className="flex items-center gap-2">{t('add_event_btn')} <ArrowRight size={16} className={cn(isRTL ? "mr-2 rotate-180" : "ml-2")} /></span>
+                )}
               </Button>
             </div>
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto">
-          <div className="max-w-7xl mx-auto px-8 pb-12 space-y-10">
-            <div className="bg-white rounded-xl border border-slate-200 p-6 sm:p-8 shadow-sm">
-              <div className="flex items-center space-x-3 mb-8">
-                <div className="p-2 bg-emerald-50 rounded-lg text-emerald-600"><User size={20} /></div>
+        <main className="flex-1 overflow-y-auto custom-scrollbar p-6">
+          <motion.div 
+            className="max-w-7xl mx-auto pb-12 space-y-8"
+            variants={containerVariants}
+            initial="hidden"
+            animate="visible"
+          >
+            {/* Client Details Section */}
+            <motion.div 
+              variants={itemVariants}
+              className="group bg-white/80 backdrop-blur-xl rounded-2xl border border-white/40 p-6 sm:p-8 shadow-xl shadow-slate-200/40 hover:shadow-2xl hover:shadow-slate-200/60 transition-all duration-500"
+            >
+              <div className="flex items-center space-x-4 mb-8">
+                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-50 to-emerald-100 flex items-center justify-center text-emerald-600 shadow-inner">
+                  <User size={24} />
+                </div>
                 <div className="text-start">
                   <h2 className="text-lg font-bold text-slate-900">{t('client_details')}</h2>
-                  <p className="text-sm text-slate-500 mt-0.5">{t('client_details_desc')}</p>
+                  <p className="text-sm text-slate-500 mt-1 font-medium">{t('client_details_desc')}</p>
                 </div>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 <div>
                   <FieldLabel>{t('customer_name')}</FieldLabel>
                   <Input
@@ -377,7 +420,8 @@ const CreateEventPage: React.FC = () => {
                     value={customerName}
                     error={errors.customerName}
                     onChange={(e) => { setCustomerName(e.target.value); clearError('customerName'); }}
-                    leftIcon={<User size={16} />}
+                    leftIcon={<User size={18} className="text-slate-400" />}
+                    className="bg-slate-50/50 border-slate-200 focus:bg-white transition-all h-11"
                   />
                 </div>
                 <div>
@@ -388,29 +432,76 @@ const CreateEventPage: React.FC = () => {
                     value={customerEmail}
                     error={errors.customerEmail}
                     onChange={(e) => { setCustomerEmail(e.target.value); clearError('customerEmail'); }}
-                    leftIcon={<Mail size={16} />}
+                    leftIcon={<Mail size={18} className="text-slate-400" />}
+                    className="bg-slate-50/50 border-slate-200 focus:bg-white transition-all h-11"
                   />
                 </div>
               </div>
-            </div>
+            </motion.div>
 
-            <div className="bg-white rounded-xl border border-slate-200 p-6 sm:p-8 shadow-sm">
-              <div className="flex items-center space-x-3 mb-8">
-                <div className="p-2 bg-blue-50 rounded-lg text-blue-600"><Calendar size={20} /></div>
+            {/* Event Details Section */}
+            <motion.div 
+              variants={itemVariants}
+              className="group bg-white/80 backdrop-blur-xl rounded-2xl border border-white/40 p-6 sm:p-8 shadow-xl shadow-slate-200/40 hover:shadow-2xl hover:shadow-slate-200/60 transition-all duration-500"
+            >
+              <div className="flex items-center space-x-4 mb-8">
+                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-50 to-blue-100 flex items-center justify-center text-blue-600 shadow-inner">
+                  <Calendar size={24} />
+                </div>
                 <h2 className="text-lg font-bold text-slate-900">{t('event_details')}</h2>
               </div>
-              <div className="space-y-6">
+              
+              <div className="space-y-8">
                 <div className="text-start">
                   <FieldLabel>{t('event_cover')}</FieldLabel>
-                  <div className={cn("border-2 border-dashed rounded-lg flex flex-col items-center justify-center text-center cursor-pointer transition-all h-[180px] relative overflow-hidden group", coverUpload.isDragging ? "border-blue-500 bg-blue-50" : "border-slate-300 hover:border-slate-400 hover:bg-slate-50", coverUpload.preview ? "border-solid p-0 border-slate-200" : "bg-slate-50/30")} {...coverUpload.dragHandlers} onClick={() => !coverUpload.preview && coverUpload.openFilePicker()}>
+                  <div 
+                    className={cn(
+                      "group/upload mt-2 border-2 border-dashed rounded-2xl flex flex-col items-center justify-center text-center cursor-pointer transition-all duration-300 h-[240px] relative overflow-hidden",
+                      coverUpload.isDragging 
+                        ? "border-blue-500 bg-blue-50/50 scale-[1.01]" 
+                        : "border-slate-300 hover:border-slate-400 hover:bg-slate-50/50",
+                      coverUpload.preview 
+                        ? "border-none p-0" 
+                        : "bg-slate-50/30"
+                    )} 
+                    {...coverUpload.dragHandlers} 
+                    onClick={() => !coverUpload.preview && coverUpload.openFilePicker()}
+                  >
                     <input type="file" className="hidden" ref={coverUpload.inputRef} accept="image/*" onChange={coverUpload.handleInputChange} />
+                    
                     {coverUpload.preview ? (
-                      <><img src={coverUpload.preview} alt="Cover Preview" className="w-full h-full object-cover absolute inset-0" /><div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-sm"><button onClick={(e) => { e.stopPropagation(); coverUpload.removeFile(); }} className="px-4 py-2 bg-white rounded-full text-red-600 hover:bg-red-50 transition-colors flex items-center text-xs font-bold uppercase tracking-wider shadow-lg"><X size={14} className="mr-2" />{t('remove')}</button></div></>
+                      <>
+                        <motion.img 
+                          initial={{ scale: 1.1, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          src={coverUpload.preview} 
+                          alt="Cover Preview" 
+                          className="w-full h-full object-cover absolute inset-0 rounded-2xl" 
+                        />
+                        <div className="absolute inset-0 bg-slate-900/60 opacity-0 group-hover/upload:opacity-100 transition-all duration-300 flex items-center justify-center backdrop-blur-sm rounded-2xl">
+                          <button 
+                            onClick={(e) => { e.stopPropagation(); coverUpload.removeFile(); }} 
+                            className="px-6 py-2.5 bg-white rounded-full text-red-600 hover:bg-red-50 hover:scale-105 active:scale-95 transition-all flex items-center text-xs font-bold uppercase tracking-wider shadow-lg"
+                          >
+                            <X size={16} className="mr-2" />
+                            {t('remove')}
+                          </button>
+                        </div>
+                      </>
                     ) : (
-                      <div className="flex flex-col items-center justify-center"><div className="w-10 h-10 bg-white rounded-full border border-slate-200 shadow-sm flex items-center justify-center mb-3 text-slate-400"><Upload size={18} /></div><p className="text-sm font-medium text-slate-600">{t('click_upload')}</p></div>
+                      <div className="flex flex-col items-center justify-center space-y-4">
+                        <div className="w-16 h-16 bg-white rounded-full border border-slate-200 shadow-lg shadow-slate-100 flex items-center justify-center text-slate-400 group-hover/upload:scale-110 group-hover/upload:border-blue-200 group-hover/upload:text-blue-500 transition-all duration-300">
+                          <Upload size={24} />
+                        </div>
+                        <div className="space-y-1">
+                          <p className="text-base font-semibold text-slate-700">{t('click_upload')}</p>
+                          <p className="text-xs text-slate-400 font-medium uppercase tracking-wide">SVG, PNG, JPG (Max 5MB)</p>
+                        </div>
+                      </div>
                     )}
                   </div>
                 </div>
+
                 <div>
                   <FieldLabel>{t('event_name')}</FieldLabel>
                   <Input
@@ -418,28 +509,58 @@ const CreateEventPage: React.FC = () => {
                     value={title}
                     error={errors.title}
                     onChange={(e) => { setTitle(e.target.value); clearError('title'); }}
+                    className="h-12 bg-slate-50/50 border-slate-200 focus:bg-white text-lg font-medium"
                   />
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                   <div>
                     <FieldLabel>{t('event_date')} <span className="text-red-500">*</span></FieldLabel>
-                    <Input type="date" value={date} error={errors.date} onChange={(e) => { setDate(e.target.value); clearError('date'); }} className="cursor-pointer" onClick={(e) => { try { if ('showPicker' in e.currentTarget) { (e.currentTarget as any).showPicker(); } } catch (err) { } }} />
+                    <Input 
+                      type="date" 
+                      value={date} 
+                      error={errors.date} 
+                      onChange={(e) => { setDate(e.target.value); clearError('date'); }} 
+                      className="cursor-pointer h-11 bg-slate-50/50 border-slate-200 focus:bg-white" 
+                      onClick={(e) => { try { if ('showPicker' in e.currentTarget) { (e.currentTarget as any).showPicker(); } } catch (err) { } }} 
+                    />
                   </div>
                   <div>
                     <FieldLabel>{t('event_type')}</FieldLabel>
-                    <Select value={type} onChange={(e) => setType(e.target.value)} options={[{ label: 'Conference', value: 'conference' }, { label: 'Wedding', value: 'wedding' }, { label: 'Party', value: 'party' }, { label: 'Workshop', value: 'workshop' }]} />
+                    <Select 
+                      value={type} 
+                      onChange={(e) => setType(e.target.value)} 
+                      options={[
+                        { label: 'Conference', value: 'conference' }, 
+                        { label: 'Wedding', value: 'wedding' }, 
+                        { label: 'Party', value: 'party' }, 
+                        { label: 'Workshop', value: 'workshop' }
+                      ]}
+                      className="h-11 bg-slate-50/50 border-slate-200 focus:bg-white"
+                    />
                   </div>
                 </div>
+
                 <div>
                   <FieldLabel optional>{t('description_label')}</FieldLabel>
-                  <TextArea placeholder="Add a brief description about the event..." className="min-h-[120px]" value={description} onChange={(e) => setDescription(e.target.value)} />
+                  <TextArea 
+                    placeholder="Add a brief description about the event..." 
+                    className="min-h-[120px] bg-slate-50/50 border-slate-200 focus:bg-white resize-none" 
+                    value={description} 
+                    onChange={(e) => setDescription(e.target.value)} 
+                  />
                 </div>
               </div>
-              <div className="h-px bg-slate-100 my-8" />
+
+              <div className="h-px bg-gradient-to-r from-transparent via-slate-200 to-transparent my-10" />
+
+              {/* Branding Section */}
               <div className="flex flex-col gap-6">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-start space-x-4 text-start">
-                    <div className="p-2 bg-purple-50 rounded-lg text-purple-600"><ImageIcon size={20} /></div>
+                  <div className="flex items-center space-x-4 text-start">
+                    <div className="w-10 h-10 rounded-xl bg-purple-50 flex items-center justify-center text-purple-600">
+                      <ImageIcon size={20} />
+                    </div>
                     <div>
                       <h3 className="text-base font-bold text-slate-900">{t('branding')}</h3>
                       <p className="text-sm text-slate-500 mt-0.5">{t('branding_desc')}</p>
@@ -447,102 +568,155 @@ const CreateEventPage: React.FC = () => {
                   </div>
                   <Switch checked={isBrandingEnabled} onCheckedChange={(checked) => { setIsBrandingEnabled(checked); if (!checked) { setSelectedBrandingId(''); clearError('branding'); } }} />
                 </div>
-                {isBrandingEnabled && (
-                  <div className="bg-slate-50 rounded-xl border border-slate-200 p-5 animate-in fade-in slide-in-from-top-2 text-start">
-                    <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-4">{t('select_brand_identity')}</h4>
-                    {availableBranding.length === 0 ? (
-                      <div className="text-center py-6">
-                        <p className="text-sm text-slate-500 mb-3">{t('no_branding_profiles')}</p>
-                        <Button onClick={() => setIsAddBrandingModalOpen(true)} variant="outline" className="text-xs h-8">{t('add_new_branding')}</Button>
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                        {availableBranding.map(brand => (
-                          <div key={brand.id} onClick={() => { setSelectedBrandingId(brand.id); clearError('branding'); }} className={cn("flex items-center p-3 rounded-lg border cursor-pointer transition-all relative group", selectedBrandingId === brand.id ? "bg-white border-purple-500 shadow-sm ring-1 ring-purple-500" : "bg-white border-slate-200 hover:border-slate-300 hover:shadow-sm")}>
-                            <div className={cn("w-10 h-10 rounded-md bg-slate-100 border border-slate-100 flex items-center justify-center overflow-hidden", isRTL ? "ml-3" : "mr-3")}>
-                              {brand.logo ? <img src={brand.logo} alt={brand.name} className="w-full h-full object-contain" /> : <Layout size={18} className="text-slate-400" />}
-                            </div>
-                            <span className="text-sm font-bold text-slate-700 truncate flex-1">{brand.name}</span>
-                            {selectedBrandingId === brand.id && <div className={cn("absolute top-2 bg-purple-500 rounded-full p-0.5", isRTL ? "left-2" : "right-2")}><Check size={10} className="text-white" strokeWidth={3} /></div>}
-                          </div>
-                        ))}
-                        <button onClick={() => setIsAddBrandingModalOpen(true)} className="flex items-center justify-center p-3 rounded-lg border-2 border-dashed border-slate-200 bg-white/50 hover:bg-white hover:border-slate-300 transition-all group">
-                          <Plus size={16} className={cn("text-slate-400 group-hover:text-slate-600", isRTL ? "ml-2" : "mr-2")} />
-                          <span className="text-xs font-bold text-slate-500 group-hover:text-slate-700 uppercase tracking-wider">{t('add_new_branding')}</span>
-                        </button>
-                      </div>
-                    )}
-                    {errors.branding && <p className="text-sm font-medium text-red-500 mt-3">{errors.branding}</p>}
-                    <p className="text-[10px] text-slate-400 mt-3 flex items-center gap-1"><Shield size={10} />{t('branding_watermark_note')}</p>
-                  </div>
-                )}
-              </div>
-            </div>
 
-            <div>
-              <div className="flex items-center space-x-3 mb-6">
-                <div className="p-2 bg-slate-100 rounded-lg text-slate-600"><Shield size={20} /></div>
+                <AnimatePresence>
+                  {isBrandingEnabled && (
+                    <motion.div 
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: "auto", opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      className="bg-slate-50/80 rounded-xl border border-slate-200/80 p-6 text-start overflow-hidden"
+                    >
+                      <h4 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-4">{t('select_brand_identity')}</h4>
+                      
+                      {availableBranding.length === 0 ? (
+                        <div className="text-center py-8 bg-white rounded-xl border border-dashed border-slate-200">
+                          <p className="text-sm text-slate-500 mb-4 font-medium">{t('no_branding_profiles')}</p>
+                          <Button onClick={() => setIsAddBrandingModalOpen(true)} variant="outline" className="text-xs h-9 px-4 rounded-lg bg-white hover:bg-slate-50">
+                            {t('add_new_branding')}
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                          {availableBranding.map(brand => (
+                            <div 
+                              key={brand.id} 
+                              onClick={() => { setSelectedBrandingId(brand.id); clearError('branding'); }} 
+                              className={cn(
+                                "flex items-center p-3 rounded-xl border cursor-pointer transition-all relative group",
+                                selectedBrandingId === brand.id 
+                                  ? "bg-white border-purple-500 shadow-md ring-1 ring-purple-500/20" 
+                                  : "bg-white border-slate-200 hover:border-slate-300 hover:shadow-md"
+                              )}
+                            >
+                              <div className={cn("w-12 h-12 rounded-lg bg-slate-100 border border-slate-100 flex items-center justify-center overflow-hidden flex-shrink-0", isRTL ? "ml-3" : "mr-3")}>
+                                {brand.logo ? <img src={brand.logo} alt={brand.name} className="w-full h-full object-contain" /> : <Layout size={20} className="text-slate-400" />}
+                              </div>
+                              <span className="text-sm font-bold text-slate-700 truncate flex-1">{brand.name}</span>
+                              {selectedBrandingId === brand.id && (
+                                <div className={cn("absolute top-2 bg-purple-500 rounded-full p-1", isRTL ? "left-2" : "right-2")}>
+                                  <Check size={10} className="text-white" strokeWidth={3} />
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                          <button 
+                            onClick={() => setIsAddBrandingModalOpen(true)} 
+                            className="flex items-center justify-center p-3 rounded-xl border-2 border-dashed border-slate-200 bg-white/50 hover:bg-white hover:border-slate-300 hover:shadow-sm transition-all group h-[74px]"
+                          >
+                            <Plus size={18} className={cn("text-slate-400 group-hover:text-slate-600 transition-colors", isRTL ? "ml-2" : "mr-2")} />
+                            <span className="text-xs font-bold text-slate-500 group-hover:text-slate-700 uppercase tracking-widest transition-colors">{t('add_new_branding')}</span>
+                          </button>
+                        </div>
+                      )}
+                      
+                      {errors.branding && <p className="text-sm font-medium text-red-500 mt-3 flex items-center gap-1"><Info size={14}/> {errors.branding}</p>}
+                      <div className="mt-4 p-3 bg-blue-50/50 rounded-lg border border-blue-100/50 flex items-start gap-2">
+                         <Shield size={14} className="text-blue-500 mt-0.5 flex-shrink-0" />
+                         <p className="text-[11px] text-slate-500 font-medium leading-relaxed">{t('branding_watermark_note')}</p>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            </motion.div>
+
+            {/* Configuration Section */}
+            <motion.div variants={itemVariants}>
+              <div className="flex items-center space-x-4 mb-6">
+                <div className="w-10 h-10 rounded-xl bg-slate-200/50 flex items-center justify-center text-slate-600">
+                  <Shield size={20} />
+                </div>
                 <h2 className="text-lg font-bold text-slate-900">{t('configuration')}</h2>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <Card className="p-6 border-slate-200 shadow-sm text-start">
+                <Card className="p-6 border-white/40 bg-white/60 backdrop-blur-md shadow-sm hover:shadow-md transition-all text-start group">
                   <div className="flex justify-between items-start mb-4">
-                    <div className="p-2 bg-blue-50 rounded-full text-blue-600"><Globe size={20} /></div>
+                    <div className="w-10 h-10 bg-blue-50 rounded-full flex items-center justify-center text-blue-600 group-hover:scale-110 transition-transform">
+                      <Globe size={20} />
+                    </div>
                     <Switch checked={isPublicVisible} onCheckedChange={setIsPublicVisible} />
                   </div>
-                  <div className="mt-4">
+                  <div className="mt-2">
                     <h4 className="font-bold text-sm text-slate-900">{t('public_visibility')}</h4>
                     <p className="text-xs text-slate-500 mt-1 leading-relaxed">{t('public_visibility_desc')}</p>
                   </div>
                 </Card>
-                <Card className="p-6 border-slate-200 shadow-sm text-start">
+                <Card className="p-6 border-white/40 bg-white/60 backdrop-blur-md shadow-sm hover:shadow-md transition-all text-start group">
                   <div className="flex justify-between items-start mb-4">
-                    <div className="p-2 bg-green-50 rounded-full text-green-600"><Smartphone size={20} /></div>
-                    <div className="flex space-x-2"><span className="text-[10px] font-bold px-2 py-1 rounded border border-slate-200 text-slate-500 bg-white">WA</span><span className="text-[10px] font-bold px-2 py-1 rounded bg-blue-50 text-blue-600 border border-blue-100">Email</span></div>
+                    <div className="w-10 h-10 bg-green-50 rounded-full flex items-center justify-center text-green-600 group-hover:scale-110 transition-transform">
+                      <Smartphone size={20} />
+                    </div>
+                    <div className="flex space-x-2">
+                      <span className="text-[10px] font-bold px-2 py-1 rounded-md border border-slate-200 text-slate-400 bg-white">WA</span>
+                      <span className="text-[10px] font-bold px-2 py-1 rounded-md bg-blue-50 text-blue-600 border border-blue-100">Email</span>
+                    </div>
                   </div>
-                  <div className="mt-4">
+                  <div className="mt-2">
                     <h4 className="font-bold text-sm text-slate-900">{t('notifications')}</h4>
                     <p className="text-xs text-slate-500 mt-1 leading-relaxed">{t('notifications_desc')} Currently: WhatsApp OFF, Email ON.</p>
                   </div>
                 </Card>
               </div>
-            </div>
+            </motion.div>
 
-            <Card className="p-6 sm:p-8 border-slate-200 shadow-sm">
-              <div className="flex items-center justify-between mb-8">
-                <div className="flex items-center space-x-3 text-start">
-                  <div className="p-2 bg-orange-50 rounded-lg text-orange-500"><Lock size={20} /></div>
-                  <div>
-                    <h3 className="font-bold text-slate-900">{t('security_pins')}</h3>
-                    <p className="text-sm text-slate-500 mt-0.5">{t('security_pins_desc')}</p>
+            {/* Security Section */}
+            <motion.div variants={itemVariants}>
+              <Card className="p-6 sm:p-8 border-white/40 bg-white/80 backdrop-blur-xl shadow-xl shadow-slate-200/40">
+                <div className="flex items-center justify-between mb-8">
+                  <div className="flex items-center space-x-4 text-start">
+                    <div className="w-12 h-12 rounded-2xl bg-orange-50 flex items-center justify-center text-orange-500 shadow-sm">
+                      <Lock size={24} />
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-bold text-slate-900">{t('security_pins')}</h3>
+                      <p className="text-sm text-slate-500 mt-1">{t('security_pins_desc')}</p>
+                    </div>
                   </div>
+                  <Switch checked={isSecurityEnabled} onCheckedChange={setIsSecurityEnabled} />
                 </div>
-                <Switch checked={isSecurityEnabled} onCheckedChange={setIsSecurityEnabled} />
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <div className="text-start">
-                  <FieldLabel>{t('guest_access')}</FieldLabel>
-                  <div className="flex items-center space-x-3">
-                    <Input
-                      value={pinCode}
-                      onChange={(e) => setPinCode(e.target.value)}
-                      placeholder="Enter PIN"
-                      disabled={!isSecurityEnabled}
-                      className="font-mono text-center tracking-widest font-bold"
-                      maxLength={6}
-                    />
-                  </div>
-                </div>
-                <div className="text-start">
-                  <FieldLabel>{t('full_admin_access')}</FieldLabel>
-                  <div className="flex items-center space-x-3">
-                    <div className="h-11 px-6 bg-slate-50 border border-slate-200 rounded-md flex items-center font-mono text-sm font-bold text-slate-900 min-w-[100px] justify-center tracking-widest">3553</div>
-                    <button className="p-2.5 text-slate-400 hover:text-slate-600 hover:bg-slate-50 border border-transparent hover:border-slate-200 rounded-md transition-all"><Copy size={18} /></button>
-                  </div>
-                </div>
-              </div>
-            </Card>
-          </div>
+                
+                <AnimatePresence>
+                  <motion.div 
+                    className={cn("grid grid-cols-1 md:grid-cols-2 gap-8 transition-all duration-300", !isSecurityEnabled && "opacity-50 grayscale pointer-events-none blur-[1px]")}
+                  >
+                    <div className="text-start">
+                      <FieldLabel>{t('guest_access')}</FieldLabel>
+                      <div className="flex items-center space-x-3">
+                        <Input
+                          value={pinCode}
+                          onChange={(e) => setPinCode(e.target.value)}
+                          placeholder="Enter PIN"
+                          disabled={!isSecurityEnabled}
+                          className="font-mono text-center tracking-[0.5em] font-bold text-lg h-12 border-slate-200 focus:border-orange-300 focus:ring-orange-100"
+                          maxLength={6}
+                        />
+                      </div>
+                    </div>
+                    <div className="text-start">
+                      <FieldLabel>{t('full_admin_access')}</FieldLabel>
+                      <div className="flex items-center space-x-3 w-full">
+                        <div className="h-12 flex-1 px-6 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-center font-mono text-sm font-bold text-slate-900 tracking-[0.5em]">3553</div>
+                        <button className="h-12 w-12 flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100 border border-slate-200 hover:border-slate-300 rounded-xl transition-all shadow-sm">
+                          <Copy size={20} />
+                        </button>
+                      </div>
+                    </div>
+                  </motion.div>
+                </AnimatePresence>
+              </Card>
+            </motion.div>
+          </motion.div>
         </main>
       </div>
 
@@ -557,17 +731,17 @@ const CreateEventPage: React.FC = () => {
         <div className="flex flex-col lg:flex-row h-full bg-slate-50 lg:overflow-hidden overflow-y-auto">
           {/* Left Column: Form Configuration */}
           <div className="flex-1 flex flex-col border-r border-slate-200 lg:h-full h-auto bg-slate-50">
-            <div className="flex-1 lg:overflow-y-auto custom-scrollbar p-4 sm:p-8 space-y-8 h-auto">
+            <div className="flex-1 lg:overflow-y-auto custom-scrollbar p-6 sm:p-8 space-y-10 h-auto">
               {/* Section: Watermark & Logo */}
               <div className="space-y-6">
                 <div className="text-start">
-                  <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-lg bg-orange-100 flex items-center justify-center text-orange-600">
+                  <h3 className="text-lg font-bold text-slate-900 flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-lg bg-orange-100 flex items-center justify-center text-orange-600 shadow-sm">
                       <ImageIcon size={18} />
                     </div>
                     Logo & Watermark
                   </h3>
-                  <p className="text-sm text-slate-500 ml-10">Upload your logo and set watermark position.</p>
+                  <p className="text-sm text-slate-500 ml-11 font-medium">Upload your logo and set watermark position.</p>
                 </div>
                 <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
                   <div className="flex flex-col md:flex-row gap-8">
@@ -639,13 +813,13 @@ const CreateEventPage: React.FC = () => {
               {/* Section: Brand Identity */}
               <div className="space-y-6">
                 <div className="text-start">
-                  <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center text-blue-600">
+                  <h3 className="text-lg font-bold text-slate-900 flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center text-blue-600 shadow-sm">
                       <Layout size={18} />
                     </div>
                     Brand Identity
                   </h3>
-                  <p className="text-sm text-slate-500 ml-10">Configure your brand name and visual assets.</p>
+                  <p className="text-sm text-slate-500 ml-11 font-medium">Configure your brand name and visual assets.</p>
                 </div>
                 <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6 relative">
                   <div className={cn("absolute top-6 w-32 z-10 hidden sm:block", isRTL ? "left-6" : "right-6")}>
@@ -696,13 +870,13 @@ const CreateEventPage: React.FC = () => {
               {/* Section: Socials */}
               <div className="space-y-6">
                 <div className="text-start">
-                  <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-lg bg-purple-100 flex items-center justify-center text-purple-600">
+                  <h3 className="text-lg font-bold text-slate-900 flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-lg bg-purple-100 flex items-center justify-center text-purple-600 shadow-sm">
                       <Smartphone size={18} />
                     </div>
                     Social Connections
                   </h3>
-                  <p className="text-sm text-slate-500 ml-10">Links for client convenience.</p>
+                  <p className="text-sm text-slate-500 ml-11 font-medium">Links for client convenience.</p>
                 </div>
                 <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
