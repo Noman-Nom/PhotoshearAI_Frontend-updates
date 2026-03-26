@@ -227,32 +227,94 @@ const EventDetailsPage: React.FC = () => {
 
     // Fetch Media Items for Active Collection
     useEffect(() => {
-        if (!activeCollectionId) return;
+        if (!activeCollectionId || !event) return;
+
+        const activeCol = event.collections.find(c => c.id === activeCollectionId);
+        // Identify "All Photos" by default flag or title convention
+        const isAllPhotos = activeCol?.isDefault || activeCol?.title.toLowerCase() === 'all photos';
 
         const fetchMedia = async () => {
             try {
-                const response = await mediaApi.list(activeCollectionId, { pageSize: 100 });
+                let allItems: SharedMediaItem[] = [];
+
+                if (isAllPhotos) {
+                     // Aggregation Mode: Fetch from ALL collections to simulate "All Photos" view
+                     // We fetch from all collections because the backend "All Photos" might be empty/virtual
+                     const collectionIds = event.collections.map(c => c.id);
+                     
+                     // Fetch all in parallel
+                     const promises = collectionIds.map(id => 
+                         mediaApi.list(id, { pageSize: 100 })
+                             .then(res => res.items)
+                             .catch(err => {
+                                 console.warn(`Failed to fetch media for collection ${id}`, err);
+                                 return [];
+                             })
+                     );
+
+                     const results = await Promise.all(promises);
+                     
+                     // Flatten and Map
+                     const flatItems = results.flat();
+                     
+                     // De-duplicate by ID (in case backend links generic items to multiple collections)
+                     const seenIds = new Set<string>();
+                     const uniqueItems: SharedMediaItem[] = [];
+                     
+                     flatItems.forEach(m => {
+                         if (!seenIds.has(m.id)) {
+                             seenIds.add(m.id);
+                             uniqueItems.push({
+                                id: m.id,
+                                type: m.media_type,
+                                url: m.url,
+                                thumbnailUrl: m.thumbnail_url,
+                                name: m.filename,
+                                sizeBytes: m.size_bytes,
+                                dateAdded: m.created_at,
+                                processing_status: m.processing_status as any
+                            });
+                         }
+                     });
+                     
+                     allItems = uniqueItems;
+                } else {
+                    // Standard single collection fetch
+                    const response = await mediaApi.list(activeCollectionId, { pageSize: 100 });
+                    allItems = response.items.map(m => ({
+                        id: m.id,
+                        type: m.media_type,
+                        url: m.url,
+                        thumbnailUrl: m.thumbnail_url,
+                        name: m.filename,
+                        sizeBytes: m.size_bytes,
+                        dateAdded: m.created_at,
+                        processing_status: m.processing_status as any
+                    }));
+                }
+
+                // Calculate fresh counts based on actual items
+                const pCount = allItems.filter(i => i.type === 'photo').length;
+                const vCount = allItems.filter(i => i.type === 'video').length;
+
                 setEvent(prev => {
                     if (!prev) return null;
                     const newCollections = prev.collections.map(c => {
                         if (c.id === activeCollectionId) {
                             return {
                                 ...c,
-                                items: response.items.map(m => ({
-                                    id: m.id,
-                                    type: m.media_type,
-                                    url: m.url,
-                                    thumbnailUrl: m.thumbnail_url,
-                                    name: m.filename,
-                                    sizeBytes: m.size_bytes,
-                                    dateAdded: m.created_at,
-                                    processing_status: m.processing_status as any
-                                }))
+                                items: allItems,
+                                photoCount: pCount, // Update with real count
+                                videoCount: vCount  // Update with real count
                             };
                         }
                         return c;
                     });
-                    return { ...prev, collections: newCollections };
+                    
+                    return { 
+                        ...prev, 
+                        collections: newCollections,
+                    };
                 });
             } catch (e) {
                 console.error("Failed to fetch media", e);
@@ -280,24 +342,34 @@ const EventDetailsPage: React.FC = () => {
                     const localItem = activeCollection?.items.find(i => i.id === m.id);
                     return localItem && localItem.processing_status !== m.processing_status;
                 });
+                
+                // Or if count changed (e.g. backend processed more)
+                const countChanged = response.items.length !== activeCollection?.items.length;
 
-                if (anyChanged) {
+                if (anyChanged || countChanged) {
+                    const newItems = response.items.map(m => ({
+                        id: m.id,
+                        type: m.media_type,
+                        url: m.url,
+                        thumbnailUrl: m.thumbnail_url,
+                        name: m.filename,
+                        sizeBytes: m.size_bytes,
+                        dateAdded: m.created_at,
+                        processing_status: m.processing_status as any
+                    }));
+                    
+                    const pCount = newItems.filter(i => i.type === 'photo').length;
+                    const vCount = newItems.filter(i => i.type === 'video').length;
+
                     setEvent(prev => {
                         if (!prev) return null;
                         const newCollections = prev.collections.map(c => {
                             if (c.id === activeCollectionId) {
                                 return {
                                     ...c,
-                                    items: response.items.map(m => ({
-                                        id: m.id,
-                                        type: m.media_type,
-                                        url: m.url,
-                                        thumbnailUrl: m.thumbnail_url,
-                                        name: m.filename,
-                                        sizeBytes: m.size_bytes,
-                                        dateAdded: m.created_at,
-                                        processing_status: m.processing_status as any
-                                    }))
+                                    items: newItems,
+                                    photoCount: pCount, // Update specific collection photo count
+                                    videoCount: vCount  // Update specific collection video count
                                 };
                             }
                             return c;
@@ -840,7 +912,12 @@ const EventDetailsPage: React.FC = () => {
                         totalVideos: prev.totalVideos + currentBatchVideos,
                         totalSizeBytes: prev.totalSizeBytes + currentBatchSize,
                         collections: prev.collections.map(c => {
-                            if (c.id === activeCollectionId) {
+                            // Update active collection AND 'All Photos' (default) collection
+                            const isTarget = c.id === activeCollectionId;
+                            const isAllPhotos = c.isDefault || c.title === 'All Photos'; // Heuristic for All Photos
+
+                            if (isTarget || isAllPhotos) {
+                                // Add item to beginning
                                 return {
                                     ...c,
                                     items: [newItem, ...c.items],
@@ -1264,7 +1341,15 @@ const EventDetailsPage: React.FC = () => {
     const allSelected = activeCollection && activeCollection.items.length > 0 && selectedMediaIds.size === activeCollection.items.length;
 
     return (
-        <div className="flex h-screen bg-white font-sans overflow-hidden">
+        <div className="flex h-screen bg-slate-50/50 font-sans overflow-hidden relative selection:bg-purple-100 selection:text-purple-900">
+             <div className="fixed inset-0 z-0 pointer-events-none">
+                <div className="absolute inset-0 bg-gradient-to-br from-indigo-50 via-white to-blue-50" />
+                <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-purple-100/40 rounded-full blur-3xl opacity-60 mix-blend-multiply filter animate-blob" />
+                <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-blue-100/40 rounded-full blur-3xl opacity-60 mix-blend-multiply filter animate-blob animation-delay-2000" />
+                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-purple-200/40 rounded-full blur-3xl opacity-60 mix-blend-multiply filter animate-blob animation-delay-4000" />
+                <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px]" />
+            </div>
+
             <input
                 type="file"
                 ref={fileInputRef}
@@ -1276,87 +1361,98 @@ const EventDetailsPage: React.FC = () => {
 
             <Sidebar />
 
-            <div className="flex-1 flex flex-col h-full overflow-hidden bg-white relative pb-16 md:pb-0">
-                <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-4 sm:px-6 flex-shrink-0 z-20">
-                    <div className="flex items-center gap-3 md:gap-4 overflow-hidden">
+            <div className="flex-1 flex flex-col h-full overflow-hidden bg-transparent relative pb-16 md:pb-0 z-10 font-medium text-slate-600">
+                <header className="h-20 bg-white/70 backdrop-blur-3xl border-b border-slate-200/50 flex items-center justify-between px-4 sm:px-8 flex-shrink-0 z-20 shadow-sm sticky top-0 transition-all duration-300">
+                    <div className="flex items-center gap-3 md:gap-5 overflow-hidden">
                         <button
                             onClick={() => navigate('/my-events')}
-                            className="p-1.5 hover:bg-slate-100 rounded-md text-slate-500 transition-colors flex-shrink-0"
+                            className="w-10 h-10 flex items-center justify-center rounded-2xl bg-white border border-slate-200/60 shadow-sm hover:scale-105 active:scale-95 transition-all text-slate-500 hover:text-slate-900 group"
                         >
-                            <ArrowLeft size={18} />
+                            <ArrowLeft size={18} className="group-hover:-translate-x-0.5 transition-transform" />
                         </button>
 
-                        <div className="flex items-center gap-2 md:gap-3 overflow-hidden">
-                            <h1 className="text-sm md:text-lg font-bold text-slate-900 truncate">{event.title}</h1>
-                            <span className="text-sm text-slate-400 font-light hidden lg:inline-block">|</span>
-                            <span className="text-sm text-slate-500 hidden lg:inline-block">{event.date}</span>
-                            <span className="text-sm text-slate-400 font-light hidden lg:inline-block">|</span>
-                            <span className={cn(
-                                "px-2 py-0.5 rounded-sm text-[10px] font-bold uppercase tracking-wider border hidden md:inline-block",
-                                event.status === 'Published'
-                                    ? "bg-emerald-50 text-emerald-600 border-emerald-100"
-                                    : "bg-amber-50 text-amber-600 border-amber-100"
-                            )}>
-                                {event.status}
-                            </span>
+                        <div className="flex flex-col overflow-hidden max-w-[200px] md:max-w-md">
+                            <h1 className="text-sm md:text-xl font-black text-slate-900 truncate tracking-tight">{event.title}</h1>
+                            <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-400 mt-0.5">
+                                <span>{event.date}</span>
+                                <span className="w-1 h-1 rounded-full bg-slate-300" />
+                                <span className={cn(
+                                    "flex items-center gap-1",
+                                    event.status === 'Published' ? "text-emerald-600" : "text-amber-600"
+                                )}>
+                                    <span className={cn("w-1.5 h-1.5 rounded-full animate-pulse", event.status === 'Published' ? "bg-emerald-500" : "bg-amber-500")} />
+                                    {event.status}
+                                </span>
+                            </div>
                         </div>
                     </div>
 
                     <div className="flex items-center gap-2 md:gap-3">
-                        <div className="relative hidden xl:block">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+                        <div className="relative hidden xl:block group">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-indigo-500 transition-colors" size={16} />
                             <input
                                 type="text"
                                 placeholder="Search media..."
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                className="pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-200 w-64"
+                                className="pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-indigo-50/50 focus:border-indigo-200 w-64 shadow-sm transition-all"
                             />
                         </div>
 
                         <button
-                            className="md:hidden p-2 text-slate-600 hover:bg-slate-100 rounded-lg"
+                            className="md:hidden p-2.5 bg-white border border-slate-200 rounded-xl text-slate-600 hover:bg-slate-50 transition-colors shadow-sm"
                             onClick={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
                         >
-                            <FolderOpen size={20} />
+                            <FolderOpen size={18} />
                         </button>
 
                         <div className="flex items-center gap-2">
-                            {event.status === 'Draft' ? (
-                                <Button onClick={handlePublishEvent} className="h-9 px-3 text-xs gap-2 bg-emerald-600 hover:bg-emerald-700 text-white border-transparent">
-                                    <Eye size={14} /> <span className="hidden md:inline">Publish Event</span>
-                                </Button>
-                            ) : (
-                                <Button onClick={handleUnpublishEvent} className="h-9 px-3 text-xs gap-2 bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">
-                                    <EyeOff size={14} /> <span className="hidden md:inline">Unpublish</span>
-                                </Button>
-                            )}
+                             {/* Actions Group */}
+                             <div className="flex items-center bg-white border border-slate-200 p-1 rounded-xl shadow-sm gap-1">
+                                {event.status === 'Draft' ? (
+                                    <Button onClick={handlePublishEvent} className="h-9 px-4 text-[10px] font-black uppercase tracking-wider bg-emerald-500 hover:bg-emerald-600 text-white border-transparent gap-2 rounded-lg shadow-md hover:shadow-lg shadow-emerald-200 transition-all">
+                                        <Eye size={14} /> <span className="hidden md:inline">Publish</span>
+                                    </Button>
+                                ) : (
+                                    <Button onClick={handleUnpublishEvent} className="h-9 px-4 text-[10px] font-black uppercase tracking-wider bg-slate-50 text-slate-600 hover:text-slate-900 border-transparent hover:bg-slate-100 gap-2 rounded-lg transition-all">
+                                        <EyeOff size={14} /> <span className="hidden md:inline">Unpublish</span>
+                                    </Button>
+                                )}
 
-                            <Button
-                                onClick={() => { setIsCreatingInMove(false); setIsMoveModalOpen(true); }}
-                                disabled={selectedMediaIds.size === 0}
-                                className="h-9 w-9 p-0 md:w-auto md:px-3 text-xs gap-2 bg-blue-600 hover:bg-blue-700 text-white border-transparent"
-                                title="Move"
-                            >
-                                <Move size={14} />
-                                <span className="hidden md:inline">
-                                    Move {selectedMediaIds.size > 0 ? `(${selectedMediaIds.size})` : ''}
-                                </span>
-                            </Button>
+                                <div className="w-px h-6 bg-slate-100 mx-1" />
 
-                            <Button onClick={() => navigate(`/share-event/${event.id}`)} className="h-9 w-9 p-0 md:w-auto md:px-3 text-xs gap-2 bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:text-slate-900" title="Share">
-                                <Share2 size={14} /> <span className="hidden md:inline">Share</span>
-                            </Button>
-                            <Button onClick={handleUploadClick} className="h-9 w-9 p-0 md:w-auto md:px-3 text-xs gap-2 bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:text-slate-900" title="Upload">
-                                <Upload size={14} /> <span className="hidden md:inline">Upload</span>
-                            </Button>
-                            <Button onClick={handleHeaderDownload} className="h-9 w-9 p-0 md:w-auto md:px-3 text-xs bg-[#0F172A] hover:bg-[#1E293B] gap-2" title="Download">
-                                <Download size={14} /> <span className="hidden md:inline">{selectedMediaIds.size > 0 ? `Download (${selectedMediaIds.size})` : 'Download All'}</span>
-                            </Button>
+                                <Button
+                                    onClick={() => { setIsCreatingInMove(false); setIsMoveModalOpen(true); }}
+                                    disabled={selectedMediaIds.size === 0}
+                                    className="h-9 w-9 p-0 md:w-auto md:px-3 lg:px-4 text-[10px] font-black uppercase tracking-wider gap-2 bg-transparent text-slate-500 hover:bg-indigo-50 hover:text-indigo-600 border-transparent rounded-lg transition-all disabled:opacity-30"
+                                    title="Move"
+                                >
+                                    <Move size={14} />
+                                    <span className="hidden md:inline">Move</span>
+                                    {selectedMediaIds.size > 0 && <span className="bg-indigo-600 text-white text-[9px] px-1.5 py-0.5 rounded ml-1">{selectedMediaIds.size}</span>}
+                                </Button>
+
+                                <Button onClick={() => navigate(`/share-event/${event.id}`)} className="h-9 w-9 p-0 md:w-auto md:px-3 lg:px-4 text-[10px] font-black uppercase tracking-wider gap-2 bg-transparent text-slate-500 hover:bg-fuchsia-50 hover:text-fuchsia-600 border-transparent rounded-lg transition-all" title="Share">
+                                    <Share2 size={14} /> <span className="hidden md:inline">Share</span>
+                                </Button>
+                             </div>
+
+                             <div className="flex items-center gap-2 ml-2">
+                                <Button onClick={handleUploadClick} className="h-10 px-5 text-[10px] font-black uppercase tracking-wider gap-2 bg-white text-indigo-600 border-2 border-indigo-100 hover:border-indigo-200 hover:bg-indigo-50 shadow-sm hover:shadow-md rounded-xl transition-all" title="Upload">
+                                    <Upload size={14} strokeWidth={3} /> <span className="hidden md:inline">Upload</span>
+                                </Button>
+                                
+                                <Button onClick={handleHeaderDownload} className="h-10 px-5 text-[10px] font-black uppercase tracking-wider bg-slate-900 hover:bg-slate-800 text-white border-transparent gap-2 shadow-lg shadow-slate-200 rounded-xl transition-all hover:-translate-y-0.5" title="Download">
+                                    <Download size={14} strokeWidth={3} /> <span className="hidden md:inline">{selectedMediaIds.size > 0 ? `Download (${selectedMediaIds.size})` : 'Download All'}</span>
+                                </Button>
+                             </div>
+
                             {selectedMediaIds.size > 0 && (
-                                <Button onClick={() => setIsBulkDeleteModalOpen(true)} className="h-9 w-9 p-0 bg-red-600 hover:bg-red-700 text-white border-transparent" title="Delete Selected">
-                                    <Trash2 size={14} />
-                                </Button>
+                                <div className="ml-2 animate-in zoom-in-50 duration-200">
+                                    <Button onClick={() => setIsBulkDeleteModalOpen(true)} className="h-10 w-10 p-0 bg-red-50 hover:bg-red-100 text-red-500 border border-red-100 rounded-xl transition-all shadow-sm" title="Delete Selected">
+                                        <Trash2 size={16} />
+                                    </Button>
+                                </div>
                             )}
                         </div>
                     </div>
@@ -1364,16 +1460,17 @@ const EventDetailsPage: React.FC = () => {
 
                 <div className="flex flex-1 overflow-hidden relative">
                     <aside className={cn(
-                        "w-72 bg-white border-r border-slate-200 flex flex-col h-full flex-shrink-0 z-30 transition-transform duration-300 absolute md:relative top-0 bottom-0 left-0",
-                        isMobileSidebarOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full md:translate-x-0"
+                        "w-72 bg-white/50 backdrop-blur-xl border-r border-white/40 flex flex-col h-full flex-shrink-0 z-30 transition-all duration-300 absolute md:relative top-0 bottom-0 left-0 shadow-[4px_0_24px_-12px_rgba(0,0,0,0.05)]",
+                        isMobileSidebarOpen ? "translate-x-0 shadow-2xl bg-white" : "-translate-x-full md:translate-x-0"
                     )}>
                         <div className="md:hidden absolute top-2 right-2 z-10">
                             <button onClick={() => setIsMobileSidebarOpen(false)} className="p-2 bg-slate-100 rounded-full text-slate-500">
                                 <X size={16} />
                             </button>
                         </div>
-
-                        <div className="p-5 pb-0">
+                        
+                        <div className="p-6 pb-2">
+                             <div className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-4 px-1">Overview</div>
                             <input
                                 type="file"
                                 ref={coverInputRef}
@@ -1383,70 +1480,89 @@ const EventDetailsPage: React.FC = () => {
                             />
                             <div
                                 onClick={handleCoverClick}
-                                className="aspect-video w-full rounded-lg overflow-hidden relative shadow-sm border border-slate-100 mb-4 cursor-pointer group"
+                                className="aspect-[4/3] w-full rounded-2xl overflow-hidden relative shadow-lg shadow-slate-200/50 border border-white mb-6 cursor-pointer group hover:shadow-xl transition-all duration-300 bg-white"
                             >
                                 {event.coverUrl ? (
-                                    <img src={event.coverUrl} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" alt="Event Cover" />
+                                    <img src={event.coverUrl} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" alt="Event Cover" />
                                 ) : (
-                                    <div className="w-full h-full bg-slate-50 flex flex-col items-center justify-center text-slate-400">
-                                        <ImageIcon size={32} strokeWidth={1.5} />
-                                        <span className="text-[10px] font-bold mt-2 uppercase">No Cover Image</span>
+                                    <div className="w-full h-full bg-slate-50 flex flex-col items-center justify-center text-slate-300">
+                                        <ImageIcon size={32} strokeWidth={1} />
+                                        <span className="text-[9px] font-black mt-3 uppercase tracking-widest opacity-60">No Cover Image</span>
                                     </div>
                                 )}
-                                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-white gap-2">
-                                    <Camera size={20} />
-                                    <span className="text-[10px] font-black uppercase tracking-tighter">Change Cover</span>
+                                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-all duration-300 flex flex-col items-center justify-center text-white gap-2 backdrop-blur-[2px]">
+                                    <div className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center border border-white/50">
+                                        <Camera size={18} />
+                                    </div>
+                                    <span className="text-[9px] font-black uppercase tracking-widest">Change Cover</span>
                                 </div>
                                 {isUpdatingCover && (
                                     <div className="absolute inset-0 bg-white/80 backdrop-blur-sm flex items-center justify-center z-10">
-                                        <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+                                        <div className="w-8 h-8 border-3 border-indigo-600 border-t-transparent rounded-full animate-spin" />
                                     </div>
                                 )}
                             </div>
-                            <div className="flex items-center justify-center gap-10 border-b border-slate-100 pb-5">
-                                <div className="flex flex-col items-center">
-                                    <span className="font-bold text-slate-900 text-lg leading-none">{effectiveTotalPhotos}</span>
-                                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-1">Photos</span>
+                            
+                            <div className="flex items-center justify-center gap-4 bg-white/60 p-4 rounded-2xl border border-white mb-6 shadow-sm">
+                                <div className="flex flex-col items-center flex-1">
+                                    <span className="text-xl font-black text-slate-800 leading-none tracking-tight">{effectiveTotalPhotos}</span>
+                                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-1.5">Photos</span>
                                 </div>
-                                <div className="w-px h-8 bg-slate-100" />
-                                <div className="flex flex-col items-center">
-                                    <span className="font-bold text-slate-900 text-lg leading-none">{effectiveTotalVideos}</span>
-                                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-1">Videos</span>
+                                <div className="w-px h-8 bg-slate-200/60" />
+                                <div className="flex flex-col items-center flex-1">
+                                    <span className="text-xl font-black text-slate-800 leading-none tracking-tight">{effectiveTotalVideos}</span>
+                                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-1.5">Videos</span>
                                 </div>
                             </div>
                         </div>
 
-                        <div className="px-5 py-5">
-                            <button onClick={() => setIsAddCollectionModalOpen(true)} className="w-full bg-[#0F172A] hover:bg-[#1E293B] text-white py-2.5 rounded-lg flex items-center justify-center gap-2 text-xs font-bold shadow-sm transition-all">
-                                <div className="w-4 h-4 rounded-full border border-white/30 flex items-center justify-center"><Plus size={10} /></div>
-                                Add Collection
-                            </button>
+                        <div className="px-6 pb-4">
+                            <div className="flex items-center justify-between mb-3 px-1">
+                                <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Collections</span>
+                                <button onClick={() => setIsAddCollectionModalOpen(true)} className="p-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-slate-600 transition-colors">
+                                    <Plus size={12} strokeWidth={3} />
+                                </button>
+                            </div>
                         </div>
 
-                        <div className="flex-1 overflow-y-auto px-3 pb-6">
+                        <div className="flex-1 overflow-y-auto px-4 pb-6 custom-scrollbar">
                             <div className="space-y-1">
                                 {event.collections.map(collection => (
-                                    <div key={collection.id} role="button" tabIndex={0} onClick={() => navigateToCollection(collection)} className={cn("w-full flex items-center p-2 rounded-lg transition-all group relative cursor-pointer border", activeCollectionId === collection.id ? "bg-blue-50 border-blue-100" : "bg-white border-transparent hover:bg-slate-50")}>
-                                        <div className={cn("w-10 h-10 rounded-md flex-shrink-0 overflow-hidden border mr-3 flex items-center justify-center transition-colors", activeCollectionId === collection.id ? "border-blue-200 bg-white" : "border-slate-100 bg-slate-50")}>
+                                    <div 
+                                        key={collection.id} 
+                                        role="button" 
+                                        tabIndex={0} 
+                                        onClick={() => navigateToCollection(collection)} 
+                                        className={cn(
+                                            "w-full flex items-center p-3 rounded-xl transition-all group relative cursor-pointer border mb-2", 
+                                            activeCollectionId === collection.id 
+                                                ? "bg-white border-blue-100 shadow-md shadow-blue-100/50 z-10" 
+                                                : "bg-transparent border-transparent hover:bg-white/60 hover:border-white/60"
+                                        )}
+                                    >
+                                        <div className={cn(
+                                            "w-10 h-10 rounded-lg flex-shrink-0 overflow-hidden border mr-3 flex items-center justify-center transition-all shadow-sm", 
+                                            activeCollectionId === collection.id 
+                                                ? "border-blue-100 bg-blue-50" 
+                                                : "border-transparent bg-white shadow-none group-hover:shadow-sm"
+                                        )}>
                                             {collection.thumbnailUrl ? (
                                                 <img src={collection.thumbnailUrl} className="w-full h-full object-cover" alt="" />
                                             ) : (
-                                                <FolderOpen size={16} className={cn(activeCollectionId === collection.id ? "text-blue-500" : "text-slate-400")} />
+                                                <FolderOpen size={18} className={cn("transition-colors", activeCollectionId === collection.id ? "text-blue-500" : "text-slate-300 group-hover:text-slate-400")} />
                                             )}
                                         </div>
                                         <div className="flex-1 text-left min-w-0">
-                                            <h4 className={cn("text-xs font-bold truncate", activeCollectionId === collection.id ? "text-blue-700" : "text-slate-700")}>{collection.title}</h4>
-                                            <p className={cn("text-[10px] mt-0.5 font-medium", activeCollectionId === collection.id ? "text-blue-400" : "text-slate-400")}>{collection.photoCount} Photos, {collection.videoCount} Videos</p>
+                                            <h4 className={cn("text-xs font-bold truncate transition-colors", activeCollectionId === collection.id ? "text-slate-900" : "text-slate-600")}>{collection.title}</h4>
+                                            <p className={cn("text-[9px] mt-0.5 font-bold uppercase tracking-wider transition-colors", activeCollectionId === collection.id ? "text-blue-500" : "text-slate-400")}>{collection.photoCount + collection.videoCount} Items</p>
                                         </div>
-                                        <div className={cn("absolute right-2 top-1/2 -translate-y-1/2 flex items-center bg-white shadow-sm border border-slate-100 rounded opacity-0 group-hover:opacity-100 transition-opacity z-10", activeCollectionId === collection.id && "bg-blue-50 border-blue-200")}>
-                                            <button onClick={(e) => initiateEdit(collection, e)} className="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-100 rounded transition-colors" title="Rename"><Pencil size={12} /></button>
+                                        
+                                        <div className={cn("absolute right-2 top-1/2 -translate-y-1/2 flex items-center bg-white shadow-lg shadow-slate-200/50 border border-slate-100 rounded-lg opacity-0 group-hover:opacity-100 transition-all z-20 scale-90 group-hover:scale-100", activeCollectionId === collection.id && "bg-white")}>
+                                            <button onClick={(e) => initiateEdit(collection, e)} className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors" title="Rename"><Pencil size={12} /></button>
                                             {!collection.isDefault && (
-                                                <button onClick={(e) => initiateDelete(collection, e)} className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors" title="Delete"><Trash2 size={12} /></button>
+                                                <button onClick={(e) => initiateDelete(collection, e)} className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors" title="Delete"><Trash2 size={12} /></button>
                                             )}
                                         </div>
-                                        {activeCollectionId === collection.id && (
-                                            <div className="absolute right-2 top-1/2 -translate-y-1/2 group-hover:opacity-0 transition-opacity"><ChevronRight size={14} className="text-blue-500" /></div>
-                                        )}
                                     </div>
                                 ))}
                             </div>
@@ -1456,22 +1572,22 @@ const EventDetailsPage: React.FC = () => {
                     {isMobileSidebarOpen && <div className="md:hidden absolute inset-0 bg-black/50 z-20 backdrop-blur-sm" onClick={() => setIsMobileSidebarOpen(false)} />}
 
                     <main
-                        className="flex-1 flex flex-col h-full overflow-hidden bg-white w-full relative"
+                        className="flex-1 flex flex-col h-full overflow-hidden bg-transparent w-full relative"
                         onDragOver={handleDragOver}
                         onDragLeave={handleDragLeave}
                         onDrop={handleDrop}
                     >
                         {/* Drag and Drop Overlay */}
                         {isDragging && (
-                            <div className="absolute inset-0 z-50 bg-blue-600/10 backdrop-blur-[2px] border-4 border-dashed border-blue-500 m-4 rounded-[2rem] flex flex-col items-center justify-center p-8 pointer-events-none animate-in fade-in duration-200">
-                                <div className="bg-white p-10 rounded-[3rem] shadow-2xl flex flex-col items-center gap-6 border border-slate-100">
-                                    <div className="w-24 h-24 bg-blue-50 rounded-full flex items-center justify-center text-blue-600 animate-bounce">
+                            <div className="absolute inset-0 z-50 bg-indigo-500/20 backdrop-blur-sm border-4 border-dashed border-indigo-400 m-4 rounded-[2rem] flex flex-col items-center justify-center p-8 pointer-events-none animate-in fade-in duration-300">
+                                <div className="bg-white/90 backdrop-blur-xl p-12 rounded-[2.5rem] shadow-2xl flex flex-col items-center gap-6 border border-white/50 ring-4 ring-indigo-500/10">
+                                    <div className="w-24 h-24 bg-indigo-50 rounded-full flex items-center justify-center text-indigo-600 animate-bounce shadow-inner">
                                         <Upload size={48} strokeWidth={2.5} />
                                     </div>
                                     <div className="text-center">
-                                        <h3 className="text-2xl font-black text-slate-900 uppercase tracking-tighter">Drop to Upload</h3>
+                                        <h3 className="text-2xl font-black text-slate-900 uppercase tracking-tight">Drop files here</h3>
                                         <p className="text-sm text-slate-500 font-medium mt-2">
-                                            Adding files to <span className="font-bold text-blue-600">"{activeCollection?.title}"</span>
+                                            Adding to <span className="font-bold text-indigo-600">"{activeCollection?.title}"</span>
                                         </p>
                                     </div>
                                 </div>
@@ -1479,22 +1595,22 @@ const EventDetailsPage: React.FC = () => {
                         )}
 
                         {/* Media Header with Enhanced Filtering */}
-                        <div className="px-4 md:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-50 gap-4">
-                            <div className="flex items-center gap-4">
+                        <div className="px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between border-b border-white/20 bg-white/30 backdrop-blur-sm gap-4 transition-all duration-300">
+                            <div className="flex items-center gap-6">
                                 <div className="flex items-baseline gap-3">
-                                    <h2 className="text-base md:text-lg font-bold text-slate-900 whitespace-nowrap">All Media</h2>
-                                    <button onClick={handleSelectAll} className="text-xs md:text-sm font-semibold text-blue-600 hover:text-blue-700 hover:underline">
+                                    <h2 className="text-base md:text-lg font-black text-slate-800 whitespace-nowrap tracking-tight">Media Library</h2>
+                                    <button onClick={handleSelectAll} className="text-[10px] font-black uppercase tracking-widest text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 px-2 py-1 rounded transition-all">
                                         {allSelected ? 'Deselect All' : 'Select All'}
                                     </button>
                                 </div>
 
                                 {/* TYPE FILTER TOGGLE */}
-                                <div className="flex items-center bg-slate-100 p-1 rounded-lg">
+                                <div className="flex items-center bg-slate-200/50 p-1 rounded-xl shadow-inner border border-white/10">
                                     <button
                                         onClick={() => setMediaTypeFilter('all')}
                                         className={cn(
-                                            "flex items-center justify-center px-3 py-1 rounded-md text-[10px] font-bold transition-all gap-1.5 uppercase tracking-wide",
-                                            mediaTypeFilter === 'all' ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
+                                            "flex items-center justify-center px-4 py-1.5 rounded-lg text-[10px] font-black transition-all gap-1.5 uppercase tracking-wider",
+                                            mediaTypeFilter === 'all' ? "bg-white text-slate-900 shadow-sm scale-100" : "text-slate-500 hover:text-slate-700 hover:bg-white/40 scale-95"
                                         )}
                                     >
                                         All
@@ -1502,56 +1618,56 @@ const EventDetailsPage: React.FC = () => {
                                     <button
                                         onClick={() => setMediaTypeFilter('photo')}
                                         className={cn(
-                                            "flex items-center justify-center px-3 py-1 rounded-md text-[10px] font-bold transition-all gap-1.5 uppercase tracking-wide",
-                                            mediaTypeFilter === 'photo' ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
+                                            "flex items-center justify-center px-4 py-1.5 rounded-lg text-[10px] font-black transition-all gap-1.5 uppercase tracking-wider",
+                                            mediaTypeFilter === 'photo' ? "bg-white text-slate-900 shadow-sm scale-100" : "text-slate-500 hover:text-slate-700 hover:bg-white/40 scale-95"
                                         )}
                                     >
-                                        <ImageIcon size={12} />
+                                        <ImageIcon size={12} strokeWidth={2.5} />
                                         <span className="hidden lg:inline">Photos</span>
                                     </button>
                                     <button
                                         onClick={() => setMediaTypeFilter('video')}
                                         className={cn(
-                                            "flex items-center justify-center px-3 py-1 rounded-md text-[10px] font-bold transition-all gap-1.5 uppercase tracking-wide",
-                                            mediaTypeFilter === 'video' ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
+                                            "flex items-center justify-center px-4 py-1.5 rounded-lg text-[10px] font-black transition-all gap-1.5 uppercase tracking-wider",
+                                            mediaTypeFilter === 'video' ? "bg-white text-slate-900 shadow-sm scale-100" : "text-slate-500 hover:text-slate-700 hover:bg-white/40 scale-95"
                                         )}
                                     >
-                                        <Film size={12} />
+                                        <Film size={12} strokeWidth={2.5} />
                                         <span className="hidden lg:inline">Videos</span>
                                     </button>
                                 </div>
                             </div>
 
-                            <div className="flex items-center gap-2 bg-slate-100 p-1 rounded-lg self-end sm:self-auto">
+                            <div className="flex items-center gap-2 bg-slate-200/50 p-1 rounded-xl self-end sm:self-auto shadow-inner border border-white/10">
                                 <button
                                     onClick={() => setViewMode('grid')}
                                     className={cn(
-                                        "flex items-center px-2 md:px-3 py-1.5 rounded-md text-xs font-semibold transition-all gap-2",
-                                        viewMode === 'grid' ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
+                                        "flex items-center px-3 py-1.5 rounded-lg text-[10px] font-black transition-all gap-2 uppercase tracking-wider",
+                                        viewMode === 'grid' ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700 hover:bg-white/40"
                                     )}
                                 >
-                                    <Grid size={14} />
+                                    <Grid size={14} strokeWidth={2.5} />
                                     <span className="hidden sm:inline">Grid</span>
                                 </button>
                                 <button
                                     onClick={() => setViewMode('face')}
                                     className={cn(
-                                        "flex items-center px-2 md:px-3 py-1.5 rounded-md text-xs font-semibold transition-all gap-2",
-                                        viewMode === 'face' ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
+                                        "flex items-center px-3 py-1.5 rounded-lg text-[10px] font-black transition-all gap-2 uppercase tracking-wider",
+                                        viewMode === 'face' ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700 hover:bg-white/40"
                                     )}
                                 >
-                                    <Users size={14} />
+                                    <Users size={14} strokeWidth={2.5} />
                                     <span className="hidden sm:inline">Faces</span>
                                 </button>
 
-                                <div className="h-8 w-px bg-slate-200 mx-1 md:mx-2 hidden sm:block"></div>
+                                <div className="h-6 w-px bg-slate-300/50 mx-1 md:mx-2 hidden sm:block"></div>
 
-                                <div className="relative hidden sm:block">
-                                    <ArrowUpDown size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
+                                <div className="relative hidden sm:block group">
+                                    <ArrowUpDown size={12} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none group-hover:text-indigo-500 transition-colors" />
                                     <select
                                         value={sortOrder}
                                         onChange={(e) => setSortOrder(e.target.value as any)}
-                                        className="pl-9 pr-8 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-200 appearance-none cursor-pointer hover:bg-white transition-colors h-full"
+                                        className="pl-8 pr-8 py-1.5 bg-transparent border-none rounded-lg text-[10px] font-black text-slate-600 focus:outline-none focus:ring-0 uppercase tracking-wider cursor-pointer hover:bg-white/40 transition-colors h-full appearance-none w-full"
                                     >
                                         <option value="newest">Newest First</option>
                                         <option value="oldest">Oldest First</option>
@@ -1565,21 +1681,21 @@ const EventDetailsPage: React.FC = () => {
 
                         {/* Upload Progress Bar */}
                         {isUploading && (
-                            <div className="px-6 py-3 bg-blue-50 border-b border-blue-100 animate-in fade-in slide-in-from-top-2">
+                            <div className="px-6 py-4 bg-indigo-50/80 backdrop-blur-sm border-b border-indigo-100 animate-in fade-in slide-in-from-top-2">
                                 <div className="flex items-center justify-between mb-2">
-                                    <div className="flex items-center gap-2">
-                                        <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
-                                        <span className="text-xs font-bold text-blue-700 uppercase tracking-wider">
+                                    <div className="flex items-center gap-3">
+                                        <div className="w-5 h-5 border-3 border-indigo-600 border-t-transparent rounded-full animate-spin" />
+                                        <span className="text-[10px] font-black text-indigo-700 uppercase tracking-widest">
                                             Uploading {uploadProgress.current} of {uploadProgress.total} items...
                                         </span>
                                     </div>
-                                    <span className="text-xs font-black text-blue-600">
+                                    <span className="text-[10px] font-black text-indigo-600">
                                         {Math.round((uploadProgress.current / uploadProgress.total) * 100)}%
                                     </span>
                                 </div>
-                                <div className="w-full h-1.5 bg-blue-100 rounded-full overflow-hidden">
+                                <div className="w-full h-2 bg-indigo-100 rounded-full overflow-hidden shadow-inner">
                                     <div
-                                        className="h-full bg-blue-600 transition-all duration-300"
+                                        className="h-full bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-300 shadow-[0_0_10px_rgba(99,102,241,0.5)]"
                                         style={{ width: `${(uploadProgress.current / uploadProgress.total) * 100}%` }}
                                     />
                                 </div>
@@ -1587,56 +1703,58 @@ const EventDetailsPage: React.FC = () => {
                         )}
 
                         {/* Media Content Area */}
-                        <div className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8 scrollbar-hide">
+                        <div className="flex-1 overflow-y-auto p-6 md:p-8 scrollbar-hide">
                             {viewMode === 'face' ? (
                                 /* FACES VIEW */
                                 <div className="space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-500">
                                     {isAnalyzing ? (
-                                        <div className="flex flex-col items-center justify-center py-32 text-slate-400">
-                                            <div className="relative mb-6">
-                                                <div className="w-16 h-16 rounded-full border-2 border-blue-500 border-t-transparent animate-spin"></div>
-                                                <Scan className="absolute inset-0 m-auto text-blue-500" size={24} />
+                                        <div className="flex flex-col items-center justify-center py-32 text-slate-400 bg-white/30 backdrop-blur-md rounded-3xl border border-white/40 mx-auto max-w-2xl shadow-sm">
+                                            <div className="relative mb-8">
+                                                <div className="w-20 h-20 rounded-full border-4 border-indigo-500/30 border-t-indigo-500 animate-spin"></div>
+                                                <Scan className="absolute inset-0 m-auto text-indigo-500 animate-pulse" size={32} />
                                             </div>
                                             <h3 className="text-sm font-black uppercase tracking-widest text-slate-900 mb-2">Analyzing Facial Recognition</h3>
-                                            <p className="text-xs font-medium">Scanning {activeCollection?.items.length} media items...</p>
+                                            <p className="text-xs font-medium text-slate-500">Scanning {activeCollection?.items.length} media items...</p>
                                         </div>
                                     ) : faceGroups.length === 0 ? (
-                                        <div className="flex flex-col items-center justify-center py-32 text-slate-400">
-                                            <UserX size={48} className="mb-4 opacity-20" />
-                                            <p className="text-sm font-bold uppercase tracking-widest">No Faces Detected</p>
-                                            <p className="text-xs mt-2">AI could not identify unique people in this collection.</p>
+                                        <div className="flex flex-col items-center justify-center py-32 text-slate-400 bg-white/30 backdrop-blur-md rounded-3xl border border-white/40 mx-auto max-w-2xl shadow-sm">
+                                            <div className="p-6 bg-slate-50 rounded-full mb-6">
+                                                <UserX size={48} className="text-slate-300" />
+                                            </div>
+                                            <p className="text-sm font-black uppercase tracking-widest text-slate-800">No Faces Detected</p>
+                                            <p className="text-xs mt-2 font-medium">AI could not identify unique people in this collection.</p>
                                         </div>
                                     ) : (
-                                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6 md:gap-8">
+                                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6 md:gap-8 p-4">
                                             {faceGroups.map((group) => (
                                                 <div
                                                     key={group.id}
                                                     onClick={() => setSelectedPersonId(group.id)}
-                                                    className="group flex flex-col items-center cursor-pointer"
+                                                    className="group flex flex-col items-center cursor-pointer p-4 rounded-2xl hover:bg-white/40 hover:backdrop-blur-sm transition-all duration-300"
                                                 >
-                                                    <div className="relative mb-4 w-24 h-24 sm:w-28 sm:h-28 md:w-32 md:h-32">
+                                                    <div className="relative mb-5 w-24 h-24 sm:w-28 sm:h-28 md:w-32 md:h-32">
                                                         {/* Circular Avatar */}
-                                                        <div className="w-full h-full rounded-full overflow-hidden border-4 border-white shadow-lg ring-1 ring-slate-100 group-hover:ring-blue-500 group-hover:ring-offset-2 transition-all duration-300">
+                                                        <div className="w-full h-full rounded-full overflow-hidden border-4 border-white shadow-lg ring-1 ring-slate-200 group-hover:ring-indigo-500 group-hover:ring-offset-4 group-hover:shadow-indigo-200 transition-all duration-300">
                                                             <img
                                                                 src={group.thumbnailUrl}
                                                                 alt={group.name}
-                                                                className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                                                                className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
                                                             />
                                                         </div>
                                                         {/* AI Face Box Simulated Overlay on Hover */}
-                                                        <div className="absolute inset-0 border-2 border-blue-400 rounded-full opacity-0 group-hover:opacity-100 group-hover:scale-105 pointer-events-none transition-all">
-                                                            <div className="absolute -top-1 -left-1 w-3 h-3 border-t-2 border-l-2 border-blue-500"></div>
-                                                            <div className="absolute -top-1 -right-1 w-3 h-3 border-t-2 border-r-2 border-blue-500"></div>
-                                                            <div className="absolute -bottom-1 -left-1 w-3 h-3 border-b-2 border-l-2 border-blue-500"></div>
-                                                            <div className="absolute -bottom-1 -right-1 w-3 h-3 border-b-2 border-r-2 border-blue-500"></div>
+                                                        <div className="absolute inset-0 border-2 border-indigo-400 rounded-full opacity-0 group-hover:opacity-100 group-hover:scale-105 pointer-events-none transition-all duration-500">
+                                                            <div className="absolute -top-1 -left-1 w-3 h-3 border-t-2 border-l-2 border-indigo-500"></div>
+                                                            <div className="absolute -top-1 -right-1 w-3 h-3 border-t-2 border-r-2 border-indigo-500"></div>
+                                                            <div className="absolute -bottom-1 -left-1 w-3 h-3 border-b-2 border-l-2 border-indigo-500"></div>
+                                                            <div className="absolute -bottom-1 -right-1 w-3 h-3 border-b-2 border-r-2 border-indigo-500"></div>
                                                         </div>
                                                         {/* Count Badge */}
-                                                        <div className="absolute -bottom-1 right-2 bg-blue-600 text-white text-[10px] font-black px-2 py-1 rounded-full shadow-lg border-2 border-white">
+                                                        <div className="absolute -bottom-2 right-1 bg-indigo-600 text-white text-[10px] font-black px-2.5 py-1 rounded-full shadow-lg border-2 border-white scale-90 group-hover:scale-110 transition-transform duration-300">
                                                             {group.items.length}
                                                         </div>
                                                     </div>
-                                                    <h4 className="text-xs font-black text-slate-900 uppercase tracking-widest group-hover:text-blue-600 transition-colors">{group.name}</h4>
-                                                    <p className="text-[10px] text-slate-400 font-bold mt-1">SIMILAR FACES</p>
+                                                    <h4 className="text-xs font-black text-slate-800 uppercase tracking-widest group-hover:text-indigo-600 transition-colors text-center">{group.name}</h4>
+                                                    <p className="text-[9px] text-slate-400 font-bold mt-1 uppercase tracking-wider">Similar Faces</p>
                                                 </div>
                                             ))}
                                         </div>
@@ -1644,16 +1762,16 @@ const EventDetailsPage: React.FC = () => {
                                 </div>
                             ) : (
                                 /* STANDARD GRID VIEW */
-                                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 md:gap-4 w-full content-start pb-24 md:pb-0">
+                                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-5 w-full content-start pb-24 md:pb-0">
 
                                     <div
                                         onClick={handleUploadClick}
-                                        className="group aspect-square border-2 border-dashed border-slate-200 rounded-xl md:rounded-2xl flex flex-col items-center justify-center cursor-pointer hover:border-blue-400 hover:bg-blue-50/50 transition-all duration-300"
+                                        className="group aspect-square border-2 border-dashed border-slate-300/60 bg-white/20 hover:bg-indigo-50/50 backdrop-blur-sm rounded-3xl flex flex-col items-center justify-center cursor-pointer hover:border-indigo-400 transition-all duration-300 shadow-sm"
                                     >
-                                        <div className="w-10 h-10 md:w-12 md:h-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 group-hover:bg-white group-hover:text-blue-500 group-hover:shadow-sm transition-all duration-300 mb-2 md:mb-3">
-                                            <Plus size={20} className="md:w-6 md:h-6" />
+                                        <div className="w-14 h-14 rounded-full bg-white flex items-center justify-center text-slate-400 group-hover:text-indigo-500 group-hover:scale-110 group-hover:shadow-md transition-all duration-300 mb-4 border border-slate-100">
+                                            <Plus size={24} className="group-hover:rotate-90 transition-transform duration-300" strokeWidth={2.5} />
                                         </div>
-                                        <span className="text-[10px] md:text-xs font-bold text-slate-500 group-hover:text-blue-600">Add Files</span>
+                                        <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 group-hover:text-indigo-600 transition-colors">Add Files</span>
                                     </div>
 
                                     {getProcessedItems().map((item) => {
@@ -1662,58 +1780,100 @@ const EventDetailsPage: React.FC = () => {
                                             <div
                                                 key={item.id}
                                                 className={cn(
-                                                    "group relative aspect-square bg-slate-100 rounded-xl overflow-hidden cursor-pointer shadow-sm border transition-all duration-200",
-                                                    isSelected ? "border-slate-900 ring-2 ring-slate-900 ring-offset-2" : "border-slate-200 hover:border-slate-300"
+                                                    "group relative aspect-square bg-white rounded-3xl overflow-hidden cursor-pointer shadow-sm border transition-all duration-300",
+                                                    isSelected 
+                                                        ? "border-indigo-500 ring-4 ring-indigo-500/20 ring-offset-2 scale-[0.98]" 
+                                                        : "border-white/60 hover:border-indigo-200 hover:shadow-lg hover:shadow-indigo-100/50 hover:-translate-y-1"
                                                 )}
                                                 onClick={() => handlePreview(item)}
                                             >
                                                 {item.type === 'photo' ? (
-                                                    <img src={item.thumbnailUrl || item.url} alt={item.name} className="w-full h-full object-contain transition-transform duration-500 group-hover:scale-105 bg-slate-50" />
-                                                ) : (
-                                                    <div className="w-full h-full flex items-center justify-center bg-slate-800 relative">
-                                                        <FileVideo size={32} className="text-slate-600 absolute" />
-                                                        {item.thumbnailUrl ? (
-                                                            <img src={item.thumbnailUrl} className="absolute inset-0 w-full h-full object-contain opacity-60 bg-slate-900" alt="" />
-                                                        ) : item.url ? (
-                                                            <video src={item.url} className="absolute inset-0 w-full h-full object-contain opacity-60 bg-slate-900" />
-                                                        ) : null}
-                                                        <div className="absolute inset-0 flex items-center justify-center">
-                                                            <div className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center border border-white/50 shadow-sm"><Play size={16} className="text-white fill-white ml-0.5" /></div>
+                                                    // If pending processing, show placeholder to avoid broken raw images
+                                                    (item.processing_status === 'pending' || item.processing_status === 'processing') ? (
+                                                        <div className="w-full h-full flex flex-col items-center justify-center bg-slate-50 relative overflow-hidden">
+                                                            <div className="absolute inset-0 bg-slate-100/50 animate-pulse" />
+                                                            <ImageIcon className="text-slate-300 relative z-10 mb-2" size={32} strokeWidth={1.5} />
                                                         </div>
-                                                        <div className="absolute bottom-2 right-2 px-1.5 py-0.5 bg-black/70 rounded text-[9px] font-bold text-white">VIDEO</div>
+                                                    ) : (
+                                                        <img 
+                                                            src={item.thumbnailUrl || item.url} 
+                                                            alt={item.name} 
+                                                            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110 bg-slate-50" 
+                                                            loading="lazy"
+                                                            onError={(e) => {
+                                                                // Fallback for broken images
+                                                                e.currentTarget.style.display = 'none';
+                                                                const parent = e.currentTarget.parentElement;
+                                                                if (parent) {
+                                                                    parent.classList.add('flex', 'items-center', 'justify-center', 'bg-slate-100');
+                                                                    // We can't easily inject a React component here, but the empty bg indicates issue
+                                                                    // Alternatively, we could set a placeholder src if available
+                                                                }
+                                                            }}
+                                                        />
+                                                    )
+                                                ) : (
+                                                    <div className="w-full h-full flex items-center justify-center bg-slate-900 relative overflow-hidden group-hover:scale-105 transition-transform duration-500">
+                                                        <FileVideo size={48} className="text-slate-700 absolute opacity-50" />
+                                                        {item.thumbnailUrl ? (
+                                                            <img src={item.thumbnailUrl} className="absolute inset-0 w-full h-full object-cover opacity-80 group-hover:opacity-60 transition-opacity" alt="" />
+                                                        ) : item.url ? (
+                                                            <video src={item.url} className="absolute inset-0 w-full h-full object-cover opacity-80 group-hover:opacity-60 transition-opacity" />
+                                                        ) : null}
+                                                        
+                                                        <div className="absolute inset-0 flex items-center justify-center opacity-80 group-hover:opacity-100 transition-opacity duration-300 scale-90 group-hover:scale-100">
+                                                            <div className="w-12 h-12 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center border border-white/50 shadow-lg cursor-pointer">
+                                                                <Play size={20} className="text-white fill-white ml-1" />
+                                                            </div>
+                                                        </div>
+                                                        <div className="absolute bottom-3 right-3 px-2 py-1 bg-black/60 backdrop-blur-md rounded-md border border-white/10 text-[9px] font-black text-white uppercase tracking-wider shadow-sm">VIDEO</div>
                                                     </div>
                                                 )}
+
                                                 {activeBranding && activeBranding.logo && (
                                                     <div className={cn("absolute pointer-events-none transition-all duration-200 z-0", getWatermarkPositionClass(activeBranding.watermarkPosition || 'top-right'))}>
-                                                        <img src={activeBranding.logo} alt="watermark" className="h-6 object-contain opacity-70 grayscale-[20%] drop-shadow-sm" />
+                                                        <img src={activeBranding.logo} alt="watermark" className="h-6 object-contain opacity-50 grayscale-[20%] drop-shadow-sm" />
                                                     </div>
                                                 )}
-                                                <div className={cn("absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-black/30 transition-opacity duration-200 pointer-events-none", isSelected ? "opacity-100" : "opacity-0 group-hover:opacity-100")} />
-                                                <div className={cn("absolute top-3 left-3 transition-all duration-200 z-10 cursor-pointer", isSelected ? "opacity-100" : "opacity-0 group-hover:opacity-100")} onClick={(e) => toggleMediaSelection(item.id, e)}>
-                                                    <div className={cn("w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors shadow-sm", isSelected ? "bg-white border-white text-slate-900" : "bg-transparent border-white/80 hover:border-white hover:bg-black/40")}>
-                                                        {isSelected && <Check size={12} className="stroke-[3]" />}
+                                                
+                                                <div className={cn("absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent transition-opacity duration-300 pointer-events-none", isSelected ? "opacity-100" : "opacity-0 group-hover:opacity-100")} />
+                                                
+                                                <div className={cn("absolute top-3 left-3 transition-all duration-300 z-10 cursor-pointer scale-90 group-hover:scale-100", isSelected ? "opacity-100" : "opacity-0 group-hover:opacity-100")} onClick={(e) => toggleMediaSelection(item.id, e)}>
+                                                    <div className={cn("w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all shadow-lg", isSelected ? "bg-indigo-500 border-indigo-500 text-white" : "bg-black/30 backdrop-blur-md border-white/60 hover:border-white hover:bg-black/50 text-transparent")}>
+                                                        <Check size={14} className="stroke-[3]" />
                                                     </div>
                                                 </div>
+
                                                 <div className="absolute top-3 right-3 flex gap-2 z-10">
                                                     {(item.processing_status === 'pending' || item.processing_status === 'processing') && (
                                                         <div
-                                                            className="p-1.5 bg-blue-600/90 backdrop-blur-sm rounded-lg text-white border border-white/20 shadow-sm flex items-center gap-1.5 px-2 animate-pulse"
+                                                            className="p-1.5 bg-white/90 backdrop-blur-md rounded-lg text-indigo-600 border border-indigo-100 shadow-sm flex items-center gap-2 px-2.5 animate-pulse"
                                                             title={item.processing_status === 'processing' ? "Analyzing faces..." : "Queued for processing"}
                                                         >
-                                                            <div className="w-2.5 h-2.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                                            <div className="w-2.5 h-2.5 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
                                                             <span className="text-[9px] font-black uppercase tracking-tighter">Scanning</span>
                                                         </div>
                                                     )}
-                                                    <div className="opacity-0 group-hover:opacity-100 transition-all duration-200">
-                                                        <button onClick={(e) => confirmDeleteMedia(item, e)} className="p-1.5 bg-black/40 hover:bg-red-600 backdrop-blur-sm rounded-lg text-white transition-colors border border-white/20 shadow-sm" title="Delete"><Trash2 size={14} /></button>
+                                                    <div className="opacity-0 group-hover:opacity-100 transition-all duration-300 translate-y-[-10px] group-hover:translate-y-0">
+                                                        <button 
+                                                            onClick={(e) => confirmDeleteMedia(item, e)} 
+                                                            className="w-8 h-8 flex items-center justify-center bg-white/90 hover:bg-red-50 text-slate-400 hover:text-red-500 backdrop-blur-md rounded-xl transition-all border border-transparent hover:border-red-100 shadow-sm" 
+                                                            title="Delete"
+                                                        >
+                                                            <Trash2 size={14} />
+                                                        </button>
                                                     </div>
                                                 </div>
-                                                <div className="absolute bottom-12 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-all duration-200 z-10 w-max hidden sm:block">
-                                                    <button onClick={(e) => handleDownloadMedia(item, e)} className="flex items-center gap-1.5 px-3 py-1.5 bg-white text-slate-900 rounded-md text-[10px] font-bold shadow-lg hover:bg-slate-100 transition-colors transform translate-y-2 group-hover:translate-y-0"><Download size={12} /> Download</button>
+
+                                                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-all duration-300 z-10 w-max translate-y-4 group-hover:translate-y-0 hidden sm:block">
+                                                    <button onClick={(e) => handleDownloadMedia(item, e)} className="flex items-center gap-2 px-3 py-1.5 bg-white/95 text-slate-800 rounded-full text-[10px] font-black uppercase tracking-wider shadow-lg hover:shadow-xl hover:scale-105 transition-all active:scale-95">
+                                                        <Download size={12} strokeWidth={2.5} /> Download
+                                                    </button>
                                                 </div>
-                                                <div className={cn("absolute bottom-0 left-0 right-0 p-3 text-white transition-all duration-200 pointer-events-none", isSelected ? "opacity-100" : "opacity-0 group-hover:opacity-100")}>
-                                                    <p className="text-[10px] font-semibold truncate leading-tight drop-shadow-sm pr-2">{item.name}</p>
-                                                    <p className="text-[9px] text-slate-300 font-medium mt-0.5">{formatBytes(item.sizeBytes)}</p>
+
+                                                <div className={cn("absolute bottom-0 left-0 right-0 p-4 pt-8 bg-gradient-to-t from-black/90 to-transparent text-white transition-all duration-300 pointer-events-none", isSelected ? "opacity-100" : "opacity-0 group-hover:opacity-100")}>
+                                                    <p className="text-[10px] font-bold truncate leading-tight drop-shadow-md pr-2">{item.name}</p>
+                                                    <p className="text-[9px] text-slate-300 font-semibold mt-0.5 uppercase tracking-wide">{formatBytes(item.sizeBytes)}</p>
                                                 </div>
                                             </div>
                                         )
@@ -1721,10 +1881,12 @@ const EventDetailsPage: React.FC = () => {
 
                                     {/* Empty results message */}
                                     {getProcessedItems().length === 0 && searchQuery && (
-                                        <div className="col-span-full py-12 text-center text-slate-400">
-                                            <ImageIcon size={32} className="mx-auto mb-3 opacity-20" />
-                                            <p className="text-sm font-medium">No results matching your filter</p>
-                                            <button onClick={() => { setSearchQuery(''); setMediaTypeFilter('all'); }} className="mt-2 text-xs text-blue-600 hover:underline">Clear all filters</button>
+                                        <div className="col-span-full py-16 text-center text-slate-400">
+                                            <div className="w-16 h-16 bg-white/50 backdrop-blur-sm rounded-full flex items-center justify-center mx-auto mb-4 border border-white">
+                                                <Search size={28} className="text-slate-300" />
+                                            </div>
+                                            <p className="text-sm font-black uppercase tracking-widest text-slate-500">No results found</p>
+                                            <button onClick={() => { setSearchQuery(''); setMediaTypeFilter('all'); }} className="mt-3 text-[10px] font-bold uppercase tracking-wider text-indigo-600 hover:text-indigo-700 hover:underline">Clear all filters</button>
                                         </div>
                                     )}
                                 </div>
@@ -1742,18 +1904,18 @@ const EventDetailsPage: React.FC = () => {
                 onClose={() => setIsMoveModalOpen(false)}
                 title={`Move ${selectedMediaIds.size} ${selectedMediaIds.size === 1 ? 'file' : 'files'}`}
                 className="max-w-md w-full"
-                contentClassName="p-0 overflow-hidden flex flex-col"
+                contentClassName="p-0 overflow-hidden flex flex-col bg-white"
             >
                 <div className="bg-white flex flex-col max-h-[70vh]">
                     <div className="p-4 border-b border-slate-100 bg-slate-50/50">
                         <div className="relative group">
-                            <Search className="absolute start-4 top-1/2 -translate-y-1/2 text-slate-300" size={16} />
+                            <Search className="absolute start-4 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
                             <input
                                 type="text"
                                 placeholder="Search destination collection..."
                                 value={moveSearchQuery}
                                 onChange={e => setMoveSearchQuery(e.target.value)}
-                                className="w-full ps-11 pe-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold focus:ring-4 focus:ring-blue-500/5 transition-all outline-none text-start shadow-sm"
+                                className="w-full ps-11 pe-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-300 transition-all outline-none text-start shadow-sm"
                             />
                         </div>
                     </div>
@@ -1763,7 +1925,7 @@ const EventDetailsPage: React.FC = () => {
                             onClick={() => { setIsCreatingInMove(true); setSelectedDestinationId('NEW'); }}
                             className={cn(
                                 "w-full flex items-center gap-3 p-3 rounded-xl transition-all border",
-                                selectedDestinationId === 'NEW' ? "bg-blue-50 border-blue-200 shadow-sm" : "bg-white border-transparent hover:bg-slate-50"
+                                selectedDestinationId === 'NEW' ? "bg-indigo-50 border-indigo-200 shadow-sm" : "bg-white border-transparent hover:bg-slate-50"
                             )}
                         >
                             <div className="w-10 h-10 rounded-lg bg-slate-900 text-white flex items-center justify-center shadow-md flex-shrink-0">
@@ -1773,11 +1935,11 @@ const EventDetailsPage: React.FC = () => {
                                 <h4 className="text-xs font-black uppercase text-slate-900">Create New Collection</h4>
                                 <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-0.5">Move to a new folder</p>
                             </div>
-                            {selectedDestinationId === 'NEW' && <Check size={16} className="text-blue-600" strokeWidth={3} />}
+                            {selectedDestinationId === 'NEW' && <Check size={16} className="text-indigo-600" strokeWidth={3} />}
                         </button>
 
                         {isCreatingInMove && selectedDestinationId === 'NEW' && (
-                            <div className="p-3 bg-blue-50/50 rounded-xl border border-blue-100 mx-1 mb-2 animate-in slide-in-from-top-2">
+                            <div className="p-3 bg-indigo-50/50 rounded-xl border border-indigo-100 mx-1 mb-2 animate-in slide-in-from-top-2">
                                 <Input
                                     placeholder="New Collection Title"
                                     value={newMoveCollectionName}
@@ -1801,7 +1963,7 @@ const EventDetailsPage: React.FC = () => {
                                     onClick={() => { setIsCreatingInMove(false); setSelectedDestinationId(col.id); }}
                                     className={cn(
                                         "w-full flex items-center gap-3 p-3 rounded-xl transition-all border",
-                                        selectedDestinationId === col.id ? "bg-blue-50 border-blue-200 shadow-sm" : "bg-white border-transparent hover:bg-slate-50"
+                                        selectedDestinationId === col.id ? "bg-indigo-50 border-indigo-200 shadow-sm" : "bg-white border-transparent hover:bg-slate-50"
                                     )}
                                 >
                                     <div className="w-10 h-10 rounded-lg overflow-hidden border border-slate-100 bg-white flex-shrink-0">
@@ -1817,7 +1979,7 @@ const EventDetailsPage: React.FC = () => {
                                         <h4 className="text-xs font-bold text-slate-900 truncate">{col.title}</h4>
                                         <p className="text-[10px] text-slate-400 font-medium">{col.photoCount} Photos • {col.videoCount} Videos</p>
                                     </div>
-                                    {selectedDestinationId === col.id && <Check size={16} className="text-blue-600" strokeWidth={3} />}
+                                    {selectedDestinationId === col.id && <Check size={16} className="text-indigo-600" strokeWidth={3} />}
                                 </button>
                             ))
                         )}
@@ -1827,14 +1989,14 @@ const EventDetailsPage: React.FC = () => {
                         <Button
                             variant="outline"
                             onClick={() => setIsMoveModalOpen(false)}
-                            className="flex-1 bg-white h-11 text-[11px] font-black uppercase tracking-[0.2em] rounded-xl"
+                            className="flex-1 bg-white h-11 text-[11px] font-black uppercase tracking-[0.2em] rounded-xl hover:bg-slate-50"
                         >
                             Cancel
                         </Button>
                         <Button
                             onClick={() => handleMoveMedia()}
                             disabled={!selectedDestinationId || (selectedDestinationId === 'NEW' && !newMoveCollectionName.trim())}
-                            className="flex-1 bg-[#0F172A] h-11 text-[11px] font-black uppercase tracking-[0.2em] rounded-xl shadow-lg"
+                            className="flex-1 bg-slate-900 hover:bg-slate-800 text-white h-11 text-[11px] font-black uppercase tracking-[0.2em] rounded-xl shadow-lg border-transparent"
                         >
                             Move ({selectedMediaIds.size})
                         </Button>
@@ -1848,19 +2010,22 @@ const EventDetailsPage: React.FC = () => {
                 onClose={() => setSelectedPersonId(null)}
                 title={selectedPerson?.name.toUpperCase() || 'PERSON DETAILS'}
                 className="max-w-6xl w-full h-[85vh]"
-                contentClassName="p-0 overflow-hidden flex flex-col"
+                contentClassName="p-0 overflow-hidden flex flex-col bg-white"
             >
-                <div className="flex-1 flex flex-col bg-slate-50 overflow-hidden">
+                <div className="flex-1 flex flex-col bg-slate-50/50 overflow-hidden relative">
+                     {/* Background Grid Pattern inside modal */}
+                    <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px] pointer-events-none" />
+
                     {/* Header / Info Strip */}
-                    <div className="px-8 py-6 bg-white border-b border-slate-100 flex items-center justify-between flex-shrink-0">
+                    <div className="px-8 py-6 bg-white/80 backdrop-blur-md border-b border-slate-100 flex items-center justify-between flex-shrink-0 z-10">
                         <div className="flex items-center gap-5">
-                            <div className="w-16 h-16 rounded-2xl overflow-hidden shadow-md border-2 border-white ring-1 ring-slate-100">
+                            <div className="w-20 h-20 rounded-2xl overflow-hidden shadow-lg border-2 border-white ring-1 ring-indigo-100">
                                 <img src={selectedPerson?.thumbnailUrl} className="w-full h-full object-cover" alt="" />
                             </div>
                             <div className="text-start">
-                                <h3 className="text-lg font-black text-slate-900 tracking-tight uppercase">AI Identified Profile</h3>
+                                <h3 className="text-xl font-black text-slate-900 tracking-tight uppercase">AI Identified Profile</h3>
                                 <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">
-                                    Detected in <span className="text-blue-600">{selectedPerson?.items.length} Files</span>
+                                    Detected in <span className="text-indigo-600 font-black">{selectedPerson?.items.length} Files</span>
                                 </p>
                             </div>
                         </div>
@@ -1870,31 +2035,32 @@ const EventDetailsPage: React.FC = () => {
                                 items.forEach((item, idx) => {
                                     setTimeout(() => downloadMediaWithBranding(item, activeBranding), idx * 300);
                                 });
-                            }} className="bg-[#0F172A] text-xs font-black uppercase tracking-widest h-10 px-6 rounded-xl">
-                                <Download size={14} className="mr-2" /> Download All Result
+                            }} className="bg-slate-900 hover:bg-slate-800 text-xs font-black uppercase tracking-widest h-11 px-6 rounded-xl shadow-lg border-transparent text-white transition-all hover:scale-105 active:scale-95">
+                                <Download size={14} className="mr-2" strokeWidth={3} /> Download Results
                             </Button>
                         </div>
                     </div>
 
                     {/* Content Area - Filtered Media Grid */}
-                    <div className="flex-1 overflow-y-auto p-8 custom-scrollbar">
+                    <div className="flex-1 overflow-y-auto p-8 custom-scrollbar relative z-0">
                         {selectedPersonPhotos.length === 0 ? (
                             <div className="flex flex-col items-center justify-center py-20 text-slate-400">
-                                <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-4"></div>
-                                <p className="text-xs font-bold uppercase tracking-widest leading-loose text-center">Loading matching photos...</p>
+                                <div className="w-12 h-12 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin mb-4"></div>
+                                <p className="text-xs font-bold uppercase tracking-widest leading-loose text-center text-slate-500">Scanning matching photos...</p>
                             </div>
                         ) : (
-                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6 gap-6">
                                 {selectedPersonPhotos.map((item) => (
                                     <div
                                         key={item.id}
-                                        className="group relative aspect-square rounded-xl overflow-hidden cursor-pointer shadow-sm border border-slate-200 hover:border-blue-500 transition-all"
+                                        className="group relative aspect-square rounded-3xl overflow-hidden cursor-pointer shadow-sm border border-white bg-white hover:shadow-xl transition-all duration-300 hover:-translate-y-1"
                                         onClick={() => handlePreview(item)}
                                     >
-                                        <img src={item.url} className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-500 bg-slate-50" alt="" />
-                                        <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                                            <div className="p-2 bg-white rounded-lg text-slate-900 shadow-xl">
-                                                <Maximize2 size={16} />
+                                        <img src={item.url} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" alt="" />
+                                        
+                                        <div className="absolute inset-0 bg-gradient-to-t from-slate-900/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end justify-center pb-6">
+                                            <div className="bg-white/10 backdrop-blur-md border border-white/20 text-white rounded-full p-3 shadow-lg transform translate-y-4 group-hover:translate-y-0 transition-transform duration-300">
+                                                <Maximize2 size={20} strokeWidth={2} />
                                             </div>
                                         </div>
                                     </div>
@@ -1915,72 +2081,158 @@ const EventDetailsPage: React.FC = () => {
                 </div>
             </Modal>
 
+            {/* Rename Collection Modal */}
             <Modal isOpen={isEditCollectionModalOpen} onClose={() => setIsEditCollectionModalOpen(false)} title="Rename Collection">
-                <div className="space-y-4">
-                    <Input label="Collection Name" placeholder="Enter new name" value={editingName} onChange={(e) => setEditingName(e.target.value)} autoFocus />
-                    <div className="flex justify-end gap-3 pt-4">
-                        <Button variant="outline" onClick={() => setIsEditCollectionModalOpen(false)}>Cancel</Button>
-                        <Button onClick={handleEditCollection} disabled={!editingName.trim()} className="bg-[#0F172A]">Save</Button>
+                <div className="space-y-6 pt-2">
+                    <Input 
+                        label="Collection Name" 
+                        placeholder="Enter new name" 
+                        value={editingName} 
+                        onChange={(e) => setEditingName(e.target.value)} 
+                        autoFocus 
+                        className="bg-white"
+                    />
+                    <div className="flex justify-end gap-3 pt-2">
+                        <Button 
+                            variant="outline" 
+                            onClick={() => setIsEditCollectionModalOpen(false)}
+                            className="bg-white h-11 text-[11px] font-black uppercase tracking-[0.2em] rounded-xl hover:bg-slate-50 border-slate-200"
+                        >
+                            Cancel
+                        </Button>
+                        <Button 
+                            onClick={handleEditCollection} 
+                            disabled={!editingName.trim()} 
+                            className="bg-slate-900 h-11 text-[11px] font-black uppercase tracking-[0.2em] rounded-xl hover:bg-slate-800 shadow-lg"
+                        >
+                            Save Changes
+                        </Button>
                     </div>
                 </div>
             </Modal>
 
+            {/* Delete Collection Modal */}
             <Modal isOpen={isDeleteCollectionModalOpen} onClose={() => setIsDeleteCollectionModalOpen(false)} title="Delete Collection">
-                <div className="flex flex-col items-center text-center space-y-4">
-                    <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mb-2"><AlertTriangle className="text-red-600 w-8 h-8" /></div>
-                    <div className="space-y-2">
-                        <h4 className="text-lg font-bold text-slate-900">{hasMediaInTarget ? 'Contains Media' : 'Delete this collection?'}</h4>
-                        <div className="text-sm text-slate-500 max-w-xs mx-auto leading-relaxed">
+                <div className="flex flex-col items-center text-center space-y-6 pt-2">
+                    <div className="w-20 h-20 bg-red-50 rounded-2xl flex items-center justify-center mb-2 shadow-sm border border-red-100">
+                        <AlertTriangle className="text-red-500 w-10 h-10" strokeWidth={1.5} />
+                    </div>
+                    <div className="space-y-3">
+                        <h4 className="text-xl font-black text-slate-900 tracking-tight">{hasMediaInTarget ? 'Contains Media' : 'Delete this collection?'}</h4>
+                        <div className="text-xs font-medium text-slate-500 max-w-xs mx-auto leading-relaxed">
                             {hasMediaInTarget ? (
-                                <>This collection has <span className="font-bold text-slate-900">{targetCollection?.photoCount} photos</span> and <span className="font-bold text-slate-900">{targetCollection?.videoCount} videos</span>.<br />Are you sure you want to delete <span className="font-semibold text-slate-900">{targetCollection?.title}</span>? All items inside will be permanently lost.</>
-                            ) : (<>Are you sure you want to delete <span className="font-semibold text-slate-900">{targetCollection?.title}</span>? </>)}
+                                <>This collection has <span className="font-bold text-slate-900">{targetCollection?.photoCount} photos</span> and <span className="font-bold text-slate-900">{targetCollection?.videoCount} videos</span>.<br />Are you sure you want to delete <span className="font-black text-slate-900 uppercase tracking-wide">{targetCollection?.title}</span>? All items inside will be permanently lost.</>
+                            ) : (<>Are you sure you want to delete <span className="font-black text-slate-900 uppercase tracking-wide">{targetCollection?.title}</span>? </>)}
                         </div>
                     </div>
-                    <div className="grid grid-cols-2 gap-4 w-full pt-4">
-                        <Button variant="outline" onClick={() => setIsDeleteCollectionModalOpen(false)} className="w-full">Cancel</Button>
-                        <Button onClick={handleDeleteCollection} className="w-full bg-red-600 hover:bg-red-700 text-white border-transparent focus:ring-red-600">{hasMediaInTarget ? 'Delete Anyway' : 'Delete'}</Button>
+                    <div className="grid grid-cols-2 gap-3 w-full pt-4">
+                        <Button 
+                            variant="outline" 
+                            onClick={() => setIsDeleteCollectionModalOpen(false)} 
+                            className="w-full bg-white h-11 text-[11px] font-black uppercase tracking-[0.2em] rounded-xl hover:bg-slate-50 border-slate-200"
+                        >
+                            Cancel
+                        </Button>
+                        <Button 
+                            onClick={handleDeleteCollection} 
+                            className="w-full bg-red-600 hover:bg-red-700 text-white border-transparent h-11 text-[11px] font-black uppercase tracking-[0.2em] rounded-xl shadow-lg shadow-red-200"
+                        >
+                            {hasMediaInTarget ? 'Delete Anyway' : 'Delete'}
+                        </Button>
                     </div>
                 </div>
             </Modal>
 
+            {/* Unpublish Event Modal */}
             <Modal isOpen={isUnpublishModalOpen} onClose={() => setIsUnpublishModalOpen(false)} title="Unpublish Event">
-                <div className="flex flex-col items-center text-center space-y-4">
-                    <div className="w-16 h-16 bg-amber-50 rounded-full flex items-center justify-center mb-2"><Lock className="text-amber-600 w-8 h-8" /></div>
-                    <div className="space-y-2">
-                        <h4 className="text-lg font-bold text-slate-900">Unpublish Event?</h4>
-                        <div className="text-sm text-slate-500 max-w-xs mx-auto leading-relaxed">Are you sure you want to unpublish this event? It will become unavailable for your client.</div>
+                <div className="flex flex-col items-center text-center space-y-6 pt-2">
+                    <div className="w-20 h-20 bg-amber-50 rounded-2xl flex items-center justify-center mb-2 shadow-sm border border-amber-100">
+                        <Lock className="text-amber-500 w-10 h-10" strokeWidth={1.5} />
                     </div>
-                    <div className="grid grid-cols-2 gap-4 w-full pt-4">
-                        <Button variant="outline" onClick={() => setIsUnpublishModalOpen(false)} className="w-full">Cancel</Button>
-                        <Button onClick={confirmUnpublish} className="w-full bg-amber-600 hover:bg-amber-700 text-white border-transparent focus:ring-amber-600">Unpublish</Button>
+                    <div className="space-y-3">
+                        <h4 className="text-xl font-black text-slate-900 tracking-tight">Unpublish Event?</h4>
+                        <div className="text-xs font-medium text-slate-500 max-w-xs mx-auto leading-relaxed">
+                            Are you sure you want to unpublish this event? It will become unavailable for your client immediately.
+                        </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3 w-full pt-4">
+                        <Button 
+                            variant="outline" 
+                            onClick={() => setIsUnpublishModalOpen(false)} 
+                            className="w-full bg-white h-11 text-[11px] font-black uppercase tracking-[0.2em] rounded-xl hover:bg-slate-50 border-slate-200"
+                        >
+                            Cancel
+                        </Button>
+                        <Button 
+                            onClick={confirmUnpublish} 
+                            className="w-full bg-amber-500 hover:bg-amber-600 text-white border-transparent h-11 text-[11px] font-black uppercase tracking-[0.2em] rounded-xl shadow-lg shadow-amber-200"
+                        >
+                            Unpublish
+                        </Button>
                     </div>
                 </div>
             </Modal>
 
+            {/* Delete Single Media Modal */}
             <Modal isOpen={!!mediaToDelete} onClose={() => setMediaToDelete(null)} title="Delete Media">
-                <div className="flex flex-col items-center text-center space-y-4">
-                    <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mb-2"><Trash2 className="text-red-600 w-8 h-8" /></div>
-                    <div className="space-y-2">
-                        <h4 className="text-lg font-bold text-slate-900">Delete this item?</h4>
-                        <div className="text-sm text-slate-500 max-w-xs mx-auto leading-relaxed">Are you sure you want to delete <span className="font-semibold text-slate-900">{mediaToDelete?.name}</span>? This action cannot be undone.</div>
+                <div className="flex flex-col items-center text-center space-y-6 pt-2">
+                    <div className="w-20 h-20 bg-red-50 rounded-2xl flex items-center justify-center mb-2 shadow-sm border border-red-100">
+                        <Trash2 className="text-red-500 w-10 h-10" strokeWidth={1.5} />
                     </div>
-                    <div className="grid grid-cols-2 gap-4 w-full pt-4">
-                        <Button variant="outline" onClick={() => setMediaToDelete(null)} className="w-full">Cancel</Button>
-                        <Button onClick={handleDeleteMedia} className="w-full bg-red-600 hover:bg-red-700 text-white border-transparent focus:ring-red-600">Delete</Button>
+                    <div className="space-y-3">
+                        <h4 className="text-xl font-black text-slate-900 tracking-tight">Delete this item?</h4>
+                        <div className="text-xs font-medium text-slate-500 max-w-xs mx-auto leading-relaxed">
+                            Are you sure you want to delete <span className="font-black text-slate-900 uppercase tracking-wide">{mediaToDelete?.name}</span>? This action cannot be undone.
+                        </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3 w-full pt-4">
+                        <Button 
+                            variant="outline" 
+                            onClick={() => setMediaToDelete(null)} 
+                            className="w-full bg-white h-11 text-[11px] font-black uppercase tracking-[0.2em] rounded-xl hover:bg-slate-50 border-slate-200"
+                        >
+                            Cancel
+                        </Button>
+                        <Button 
+                            onClick={handleDeleteMedia} 
+                            className="w-full bg-red-600 hover:bg-red-700 text-white border-transparent h-11 text-[11px] font-black uppercase tracking-[0.2em] rounded-xl shadow-lg shadow-red-200"
+                        >
+                            Delete Item
+                        </Button>
                     </div>
                 </div>
             </Modal>
 
-            <Modal isOpen={isBulkDeleteModalOpen} onClose={() => setIsBulkDeleteModalOpen(false)} title={`Delete ${selectedMediaIds.size} Items`}>
-                <div className="flex flex-col items-center text-center space-y-4">
-                    <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mb-2"><Trash2 className="text-red-600 w-8 h-8" /></div>
-                    <div className="space-y-2">
-                        <h4 className="text-lg font-bold text-slate-900">Are you sure?</h4>
-                        <div className="text-sm text-slate-500 max-w-xs mx-auto leading-relaxed">You are about to delete <span className="font-bold text-slate-900">{selectedMediaIds.size} items</span>. This action cannot be undone and these files will be permanently removed.</div>
+            {/* Bulk Delete Modal */}
+            <Modal 
+                isOpen={isBulkDeleteModalOpen} 
+                onClose={() => setIsBulkDeleteModalOpen(false)} 
+                title={`Delete ${selectedMediaIds.size} Items`}
+            >
+                <div className="flex flex-col items-center text-center space-y-6 pt-2">
+                    <div className="w-20 h-20 bg-red-50 rounded-2xl flex items-center justify-center mb-2 shadow-sm border border-red-100">
+                        <Trash2 className="text-red-500 w-10 h-10" strokeWidth={1.5} />
                     </div>
-                    <div className="grid grid-cols-2 gap-4 w-full pt-4">
-                        <Button variant="outline" onClick={() => setIsBulkDeleteModalOpen(false)} className="w-full">Cancel</Button>
-                        <Button onClick={handleBulkDelete} className="w-full bg-red-600 hover:bg-red-700 text-white border-transparent focus:ring-red-600">Delete All</Button>
+                    <div className="space-y-3">
+                        <h4 className="text-xl font-black text-slate-900 tracking-tight">Are you sure?</h4>
+                        <div className="text-xs font-medium text-slate-500 max-w-xs mx-auto leading-relaxed">
+                            You are about to delete <span className="font-black text-slate-900">{selectedMediaIds.size} items</span>. <br/>This action cannot be undone and these files will be permanently removed.
+                        </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3 w-full pt-4">
+                        <Button 
+                            variant="outline" 
+                            onClick={() => setIsBulkDeleteModalOpen(false)} 
+                            className="w-full bg-white h-11 text-[11px] font-black uppercase tracking-[0.2em] rounded-xl hover:bg-slate-50 border-slate-200"
+                        >
+                            Cancel
+                        </Button>
+                        <Button 
+                            onClick={handleBulkDelete} 
+                            className="w-full bg-red-600 hover:bg-red-700 text-white border-transparent h-11 text-[11px] font-black uppercase tracking-[0.2em] rounded-xl shadow-lg shadow-red-200"
+                        >
+                            Delete All
+                        </Button>
                     </div>
                 </div>
             </Modal>
