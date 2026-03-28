@@ -142,6 +142,10 @@ const EventDetailsPage: React.FC = () => {
 
     const activeCollection = event?.collections.find(c => c.id === activeCollectionId);
     const targetCollection = event?.collections.find(c => c.id === targetCollectionId);
+    const collectionIdsKey = useMemo(
+        () => (event?.collections || []).map(c => c.id).sort().join('|'),
+        [event?.collections]
+    );
 
     const coverInputRef = useRef<HTMLInputElement>(null);
     const [isUpdatingCover, setIsUpdatingCover] = useState(false);
@@ -203,16 +207,8 @@ const EventDetailsPage: React.FC = () => {
                 const defaultCollection = mappedCollections.find(c => c.isDefault) || mappedCollections[0];
                 const defaultSlug = createSlug(defaultCollection.title);
 
-                if (!collectionSlug) {
-                    navigate(`/events/${slug}/${defaultSlug}`, { replace: true });
-                } else {
-                    const match = mappedCollections.find(c => createSlug(c.title) === collectionSlug);
-                    if (match) {
-                        setActiveCollectionId(match.id);
-                    } else {
-                        navigate(`/events/${slug}/${defaultSlug}`, { replace: true });
-                    }
-                }
+                // We no longer set activeCollectionId or navigate here. 
+                // We let a separate effect handle URL sync based on the loaded event.
             } else {
                 setActiveCollectionId('');
             }
@@ -221,9 +217,29 @@ const EventDetailsPage: React.FC = () => {
         }
     };
 
+    // Note: Removed collectionSlug from dependencies so we don't refetch the event on every sidebar click!
     useEffect(() => {
         fetchEventData();
-    }, [slug, events, collectionSlug, navigate]);
+    }, [slug, events]);
+
+    // Separate effect to handle collection navigation
+    useEffect(() => {
+        if (!event || event.collections.length === 0) return;
+
+        let match;
+        if (collectionSlug) {
+            match = event.collections.find(c => createSlug(c.title) === collectionSlug);
+        }
+
+        if (match) {
+            setActiveCollectionId(match.id);
+        } else {
+            const defaultCollection = event.collections.find(c => c.isDefault) || event.collections[0];
+            if (defaultCollection && slug) {
+                navigate(`/events/${slug}/${createSlug(defaultCollection.title)}`, { replace: true });
+            }
+        }
+    }, [event?.id, collectionSlug, slug, navigate, event?.collections.length]);
 
     // Fetch Media Items for Active Collection
     useEffect(() => {
@@ -239,23 +255,22 @@ const EventDetailsPage: React.FC = () => {
 
                 if (isAllPhotos) {
                      // Aggregation Mode: Fetch from ALL collections to simulate "All Photos" view
-                     // We fetch from all collections because the backend "All Photos" might be empty/virtual
                      const collectionIds = event.collections.map(c => c.id);
                      
-                     // Fetch all in parallel
+                     // Fetch all in parallel, retaining the collection ID
                      const promises = collectionIds.map(id => 
                          mediaApi.list(id, { pageSize: 100 })
-                             .then(res => res.items)
+                             .then(res => ({ id, items: res.items }))
                              .catch(err => {
                                  console.warn(`Failed to fetch media for collection ${id}`, err);
-                                 return [];
+                                 return { id, items: [] };
                              })
                      );
 
                      const results = await Promise.all(promises);
                      
-                     // Flatten and Map
-                     const flatItems = results.flat();
+                     // Flatten and Map for the "All Photos" list
+                     const flatItems = results.map(r => r.items).flat();
                      
                      // De-duplicate by ID (in case backend links generic items to multiple collections)
                      const seenIds = new Set<string>();
@@ -277,11 +292,133 @@ const EventDetailsPage: React.FC = () => {
                          }
                      });
                      
-                     allItems = uniqueItems;
+                     // Calculate fresh counts based on actual items for the All Photos pseudo-collection
+                     const pCount = uniqueItems.filter(i => i.type === 'photo').length;
+                     const vCount = uniqueItems.filter(i => i.type === 'video').length;
+
+                     setEvent(prev => {
+                        if (!prev) return null;
+                        const newCollections = prev.collections.map(c => {
+                            // Find the individual fetch result for this nested collection
+                            const colResult = results.find(r => r.id === c.id);
+                            
+                            // If this is the active "All Photos" collection we clicked on
+                            if (c.id === activeCollectionId) {
+                                return {
+                                    ...c,
+                                    items: uniqueItems,
+                                    photoCount: pCount,
+                                    videoCount: vCount
+                                };
+                            } 
+                            
+                            // Otherwise, update the other collections' stats in the background so they show correctly in the sidebar!
+                            if (colResult) {
+                                return {
+                                    ...c,
+                                    photoCount: colResult.items.filter((i: any) => i.media_type === 'photo').length,
+                                    videoCount: colResult.items.filter((i: any) => i.media_type === 'video').length
+                                };
+                            }
+                            return c;
+                        });
+                        
+                        return { ...prev, collections: newCollections };
+                     });
+
                 } else {
                     // Standard single collection fetch
                     const response = await mediaApi.list(activeCollectionId, { pageSize: 100 });
-                    allItems = response.items.map(m => ({
+                    const singleItems = response.items.map(m => ({
+                        id: m.id,
+                        type: m.media_type,
+                        url: m.url,
+                        thumbnailUrl: m.thumbnail_url,
+                        name: m.filename,
+                        sizeBytes: m.size_bytes,
+                        dateAdded: m.created_at,
+                        processing_status: m.processing_status as any
+                    }));
+
+                    const pCount = singleItems.filter(i => i.type === 'photo').length;
+                    const vCount = singleItems.filter(i => i.type === 'video').length;
+
+                    setEvent(prev => {
+                        if (!prev) return null;
+                        const newCollections = prev.collections.map(c => {
+                            if (c.id === activeCollectionId) {
+                                return {
+                                    ...c,
+                                    items: singleItems,
+                                    photoCount: pCount, 
+                                    videoCount: vCount  
+                                };
+                            }
+                            return c;
+                        });
+                        
+                        return { ...prev, collections: newCollections };
+                    });
+                }
+            } catch (e) {
+                console.error("Failed to fetch media", e);
+            }
+        };
+        fetchMedia();
+    }, [activeCollectionId, event?.id, collectionIdsKey]);
+
+    // Poll for media processing status
+    useEffect(() => {
+        if (!activeCollectionId || !event) return;
+
+        const activeCol = event.collections.find(c => c.id === activeCollectionId);
+        // Identify "All Photos" by default flag or title convention
+        const isAllPhotos = activeCol?.isDefault || activeCol?.title.toLowerCase() === 'all photos';
+
+        const processingItems = activeCollection?.items.filter(
+            item => item.processing_status === 'pending' || item.processing_status === 'processing'
+        ) || [];
+
+        if (processingItems.length === 0) return;
+
+        const pollInterval = setInterval(async () => {
+            try {
+                let currentItems: SharedMediaItem[] = [];
+                let groupedResults: { id: string, items: any[] }[] = [];
+
+                if (isAllPhotos) {
+                     // Aggregation Mode Polling: Fetch from ALL collections to simulate "All Photos" view
+                     const collectionIds = event.collections.map(c => c.id);
+                     const promises = collectionIds.map(id => 
+                         mediaApi.list(id, { pageSize: 100 })
+                             .then(res => ({ id, items: res.items }))
+                             .catch(() => ({ id, items: [] })) 
+                     );
+
+                     groupedResults = await Promise.all(promises);
+                     const flatItems = groupedResults.map(r => r.items).flat();
+                     
+                     const seenIds = new Set<string>();
+                     currentItems = [];
+                     
+                     flatItems.forEach(m => {
+                         if (!seenIds.has(m.id)) {
+                             seenIds.add(m.id);
+                             currentItems.push({
+                                id: m.id,
+                                type: m.media_type,
+                                url: m.url,
+                                thumbnailUrl: m.thumbnail_url,
+                                name: m.filename,
+                                sizeBytes: m.size_bytes,
+                                dateAdded: m.created_at,
+                                processing_status: m.processing_status as any
+                            });
+                         }
+                     });
+                } else {
+                    const response = await mediaApi.list(activeCollectionId, { pageSize: 100 });
+                    currentItems = response.items.map(m => ({
                         id: m.id,
                         type: m.media_type,
                         url: m.url,
@@ -293,84 +430,53 @@ const EventDetailsPage: React.FC = () => {
                     }));
                 }
 
-                // Calculate fresh counts based on actual items
-                const pCount = allItems.filter(i => i.type === 'photo').length;
-                const vCount = allItems.filter(i => i.type === 'video').length;
-
-                setEvent(prev => {
-                    if (!prev) return null;
-                    const newCollections = prev.collections.map(c => {
-                        if (c.id === activeCollectionId) {
-                            return {
-                                ...c,
-                                items: allItems,
-                                photoCount: pCount, // Update with real count
-                                videoCount: vCount  // Update with real count
-                            };
-                        }
-                        return c;
-                    });
-                    
-                    return { 
-                        ...prev, 
-                        collections: newCollections,
-                    };
-                });
-            } catch (e) {
-                console.error("Failed to fetch media", e);
-            }
-        };
-        fetchMedia();
-    }, [activeCollectionId]);
-
-    // Poll for media processing status
-    useEffect(() => {
-        if (!activeCollectionId || !event) return;
-
-        const processingItems = activeCollection?.items.filter(
-            item => item.processing_status === 'pending' || item.processing_status === 'processing'
-        ) || [];
-
-        if (processingItems.length === 0) return;
-
-        const pollInterval = setInterval(async () => {
-            try {
-                const response = await mediaApi.list(activeCollectionId, { pageSize: 100 });
-
                 // Check if any status changed
-                const anyChanged = response.items.some(m => {
-                    const localItem = activeCollection?.items.find(i => i.id === m.id);
-                    return localItem && localItem.processing_status !== m.processing_status;
+                const anyChanged = currentItems.some(item => {
+                    const localItem = activeCollection?.items.find(i => i.id === item.id);
+                    // Standard check: if local has different status from remote
+                    if (localItem && localItem.processing_status !== item.processing_status) {
+                        return true;
+                    }
+                    // If items length changed unexpectedly, we should update
+                    return false;
                 });
                 
                 // Or if count changed (e.g. backend processed more)
-                const countChanged = response.items.length !== activeCollection?.items.length;
+                const countChanged = currentItems.length !== (activeCollection?.items.length || 0);
 
                 if (anyChanged || countChanged) {
-                    const newItems = response.items.map(m => ({
-                        id: m.id,
-                        type: m.media_type,
-                        url: m.url,
-                        thumbnailUrl: m.thumbnail_url,
-                        name: m.filename,
-                        sizeBytes: m.size_bytes,
-                        dateAdded: m.created_at,
-                        processing_status: m.processing_status as any
-                    }));
-                    
-                    const pCount = newItems.filter(i => i.type === 'photo').length;
-                    const vCount = newItems.filter(i => i.type === 'video').length;
+                    const pCount = currentItems.filter(i => i.type === 'photo').length;
+                    const vCount = currentItems.filter(i => i.type === 'video').length;
 
                     setEvent(prev => {
                         if (!prev) return null;
                         const newCollections = prev.collections.map(c => {
-                            if (c.id === activeCollectionId) {
-                                return {
-                                    ...c,
-                                    items: newItems,
-                                    photoCount: pCount, // Update specific collection photo count
-                                    videoCount: vCount  // Update specific collection video count
-                                };
+                            if (isAllPhotos) {
+                                const colResult = groupedResults.find(r => r.id === c.id);
+                                if (c.id === activeCollectionId) {
+                                    return {
+                                        ...c,
+                                        items: currentItems,
+                                        photoCount: pCount, 
+                                        videoCount: vCount 
+                                    };
+                                }
+                                if (colResult) {
+                                    return {
+                                        ...c,
+                                        photoCount: colResult.items.filter((i: any) => i.media_type === 'photo').length,
+                                        videoCount: colResult.items.filter((i: any) => i.media_type === 'video').length
+                                    };
+                                }
+                            } else {
+                                if (c.id === activeCollectionId) {
+                                    return {
+                                        ...c,
+                                        items: currentItems,
+                                        photoCount: pCount, 
+                                        videoCount: vCount 
+                                    };
+                                }
                             }
                             return c;
                         });
@@ -383,7 +489,7 @@ const EventDetailsPage: React.FC = () => {
         }, 5000); // Poll every 5 seconds
 
         return () => clearInterval(pollInterval);
-    }, [activeCollectionId, activeCollection?.items.length, !!event]);
+    }, [activeCollectionId, activeCollection?.items.length, event?.id, collectionIdsKey]);
 
     // Fetch Real Face Analysis when switching to face mode
     useEffect(() => {
@@ -1527,7 +1633,13 @@ const EventDetailsPage: React.FC = () => {
 
                         <div className="flex-1 overflow-y-auto px-4 pb-6 custom-scrollbar">
                             <div className="space-y-1">
-                                {event.collections.map(collection => (
+                                {event.collections.map(collection => {
+                                    const isAllPhotosCollection = collection.isDefault || collection.title.toLowerCase() === 'all photos';
+                                    const itemCount = isAllPhotosCollection
+                                        ? (effectiveTotalPhotos + effectiveTotalVideos)
+                                        : Math.max(collection.photoCount + collection.videoCount, collection.items.length);
+
+                                    return (
                                     <div 
                                         key={collection.id} 
                                         role="button" 
@@ -1554,7 +1666,7 @@ const EventDetailsPage: React.FC = () => {
                                         </div>
                                         <div className="flex-1 text-left min-w-0">
                                             <h4 className={cn("text-xs font-bold truncate transition-colors", activeCollectionId === collection.id ? "text-slate-900" : "text-slate-600")}>{collection.title}</h4>
-                                            <p className={cn("text-[9px] mt-0.5 font-bold uppercase tracking-wider transition-colors", activeCollectionId === collection.id ? "text-blue-500" : "text-slate-400")}>{collection.photoCount + collection.videoCount} Items</p>
+                                            <p className={cn("text-[9px] mt-0.5 font-bold uppercase tracking-wider transition-colors", activeCollectionId === collection.id ? "text-blue-500" : "text-slate-400")}>{itemCount} Items</p>
                                         </div>
                                         
                                         <div className={cn("absolute right-2 top-1/2 -translate-y-1/2 flex items-center bg-white shadow-lg shadow-slate-200/50 border border-slate-100 rounded-lg opacity-0 group-hover:opacity-100 transition-all z-20 scale-90 group-hover:scale-100", activeCollectionId === collection.id && "bg-white")}>
@@ -1564,7 +1676,7 @@ const EventDetailsPage: React.FC = () => {
                                             )}
                                         </div>
                                     </div>
-                                ))}
+                                )})}
                             </div>
                         </div>
                     </aside>

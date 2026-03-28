@@ -191,17 +191,17 @@ const MyEventsPage: React.FC = () => {
 
           <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 md:gap-4">
             <div className="relative flex-1 min-w-0 sm:min-w-[200px] md:min-w-[300px] max-w-sm group">
-              <Search className={cn("absolute top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-500 transition-colors", isRTL ? "right-3" : "left-3")} size={18} />
+              <Search className={cn("absolute top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-500 transition-colors z-10", isRTL ? "right-3" : "left-3")} size={18} />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 placeholder={t('search_events_placeholder')}
-                className={cn("w-full py-2.5 bg-white/50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-100 focus:border-blue-400 transition-all text-start placeholder:text-slate-400 font-medium", isRTL ? "pr-10 pl-4" : "pl-10 pr-4")}
+                className={cn("w-full py-2.5 bg-white/70 backdrop-blur-xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] rounded-xl text-sm focus:ring-2 focus:ring-blue-100/50 focus:border-blue-400/50 transition-all text-start placeholder:text-slate-400 font-medium relative z-0", isRTL ? "pr-10 pl-4" : "pl-10 pr-4")}
               />
             </div>
 
-            <div className="flex items-center bg-white/50 p-1.5 rounded-xl border border-slate-200/60 overflow-x-auto shadow-sm">
+            <div className="flex items-center bg-white/70 backdrop-blur-xl p-1.5 rounded-xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-x-auto">
               {(['All', 'Published', 'Draft'] as const).map(f => (
                 <button
                   key={f}
@@ -219,13 +219,13 @@ const MyEventsPage: React.FC = () => {
             <div className="flex-1 hidden sm:block" />
 
             <div className="flex items-center gap-2">
-              <button className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 border border-slate-200/60 rounded-xl text-[10px] md:text-xs font-bold text-slate-600 bg-white/50 hover:bg-white hover:border-slate-300 hover:shadow-sm uppercase tracking-wider transition-all">
+              <button className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 border border-white/60 rounded-xl text-[10px] md:text-xs font-bold text-slate-600 bg-white/70 backdrop-blur-xl hover:bg-white hover:border-blue-100/50 hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:-translate-y-0.5 uppercase tracking-wider transition-all">
                 <LayoutGrid size={14} className="text-slate-400" />
                 <span className="hidden sm:inline">{t('sort_newest')}</span>
                 <ChevronDown size={14} className="text-slate-400" />
               </button>
 
-              <div className="flex items-center border border-slate-200/60 rounded-xl overflow-hidden bg-white/50 shadow-sm p-1 gap-1">
+              <div className="flex items-center border border-white/60 rounded-xl overflow-hidden bg-white/70 backdrop-blur-xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-1 gap-1">
                 <button
                   onClick={() => setViewMode('Grid')}
                   className={cn("p-2 transition-all rounded-lg", viewMode === 'Grid' ? "bg-white text-blue-600 shadow-sm" : "text-slate-400 hover:bg-white/50 hover:text-slate-600")}
@@ -327,7 +327,7 @@ const MyEventsPage: React.FC = () => {
         <div className="space-y-4">
           <div className="relative">
             <Search className={cn("absolute top-1/2 -translate-y-1/2 text-slate-400", isRTL ? "right-3" : "left-3")} size={16} />
-            <input type="text" placeholder={t('search_team_members_placeholder')} value={collaboratorSearch} onChange={e => setCollaboratorSearch(e.target.value)} className={cn("w-full py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-start font-medium focus:bg-white transition-colors", isRTL ? "pr-10 pl-4" : "pl-10 pr-4")} />
+            <input type="text" placeholder={t('search_team_members_placeholder')} value={collaboratorSearch} onChange={e => setCollaboratorSearch(e.target.value)} className={cn("w-full py-2.5 bg-slate-50/50 border border-slate-200/60 rounded-xl text-sm text-start font-medium focus:bg-white focus:border-blue-400 focus:ring-4 focus:ring-blue-100/50 shadow-inner transition-all", isRTL ? "pr-10 pl-4" : "pl-10 pr-4")} />
           </div>
           <div className="max-h-60 overflow-y-auto divide-y divide-slate-50 custom-scrollbar pr-2">
             {filteredTeamMembers.map(member => {
@@ -337,9 +337,9 @@ const MyEventsPage: React.FC = () => {
                 );
 
               return (
-                <div key={member.id} className="py-3 flex items-center justify-between group hover:bg-slate-50 rounded-lg px-2 -mx-2 transition-colors">
+                <div key={member.id} className="py-3 flex items-center justify-between group hover:bg-slate-50/80 rounded-xl px-3 -mx-3 transition-colors border border-transparent hover:border-slate-100/50 hover:shadow-sm">
                   <div className="flex items-center gap-3 text-start">
-                    <div className={cn("w-9 h-9 rounded-full flex items-center justify-center text-[10px] font-bold shadow-sm", member.avatarColor)}>{member.initials}</div>
+                    <div className={cn("w-9 h-9 rounded-full flex items-center justify-center text-[10px] font-bold shadow-sm ring-2 ring-white", member.avatarColor)}>{member.initials}</div>
                     <div>
                         <h4 className="text-xs font-bold text-slate-900 group-hover:text-blue-600 transition-colors">{member.firstName} {member.lastName}</h4>
                         <p className="text-[10px] text-slate-500 font-medium">{member.email}</p>
@@ -348,21 +348,21 @@ const MyEventsPage: React.FC = () => {
 
                   {isAdded ? (
                     <div className="flex items-center gap-2">
-                      <div className="flex items-center gap-1 text-[10px] font-bold text-emerald-600 px-2.5 py-1 bg-emerald-50 rounded-lg">
+                      <div className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-600 px-3 py-1.5 bg-emerald-50 rounded-lg border border-emerald-100/50">
                         <Check size={12} strokeWidth={3} />
                         {t('added_label')}
                       </div>
                       <button
                         onClick={() => handleRemoveCollaborator(member)}
-                        className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 transition-colors"
+                        className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 hover:border hover:border-red-100/50 transition-all"
                       >
-                         <X size={14} />
+                         <X size={14} strokeWidth={2.5}/>
                       </button>
                     </div>
                   ) : (
                      <button 
                         onClick={() => handleAddCollaborator(member)}
-                        className="px-3 py-1.5 bg-slate-900 text-white rounded-lg text-[10px] font-bold hover:bg-slate-800 transition-colors shadow-sm"
+                        className="px-4 py-1.5 bg-slate-900 text-white rounded-lg text-[10px] font-bold hover:bg-blue-600 hover:shadow-md hover:shadow-blue-200 transition-all active:scale-95"
                      >
                         {t('add_btn')}
                      </button>
@@ -383,21 +383,22 @@ const MyEventsPage: React.FC = () => {
          onClose={() => setIsDeleteModalOpen(false)}
          title="Delete Event"
          className="max-w-sm"
-      >
+      > 
          <div className="text-center">
-            <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-4">
-               <AlertTriangle size={32} className="text-red-500" />
-            </div>
-            <h3 className="text-lg font-bold text-slate-900 mb-2">Are you sure?</h3>
-            <p className="text-sm text-slate-500 mb-8 leading-relaxed">
+            <div className="w-20 h-20 bg-red-50/80 rounded-full flex items-center justify-center mx-auto mb-6 relative">
+               <div className="absolute inset-0 bg-red-100/50 rounded-full animate-ping opacity-75" style={{ animationDuration: '3s' }} />
+               <AlertTriangle size={32} className="text-red-500 relative z-10" strokeWidth={2.5} />
+            </div>   
+            <h3 className="text-xl font-bold text-slate-900 mb-2">Are you sure?</h3>
+            <p className="text-sm text-slate-500 mb-8 leading-relaxed px-2">
                This will permanently delete this event and all its associated media. This action cannot be undone.
             </p>
             <div className="flex items-center gap-3">
-               <Button variant="outline" onClick={() => setIsDeleteModalOpen(false)} className="flex-1 rounded-xl h-11 text-xs font-bold">Cancel</Button>
+               <Button variant="outline" onClick={() => setIsDeleteModalOpen(false)} className="flex-1 rounded-xl h-11 text-xs font-bold border-2 border-slate-200 hover:bg-slate-50 hover:border-slate-300 transition-all">Cancel</Button>
                <Button 
                   onClick={confirmDelete} 
                   isLoading={isDeleting}
-                  className="flex-1 bg-red-500 hover:bg-red-600 text-white rounded-xl h-11 text-xs font-bold border-none shadow-lg shadow-red-200"
+                  className="flex-1 bg-red-500 hover:bg-red-600 text-white rounded-xl h-11 text-xs font-bold border-none shadow-lg shadow-red-200 hover:shadow-red-300 transition-all active:scale-95"
                >
                   Delete Event
                </Button>
