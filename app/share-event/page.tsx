@@ -176,32 +176,39 @@ const ShareEventPage: React.FC = () => {
     if (!event) return null;
 
     return (
-        <div className="flex h-screen bg-white overflow-hidden font-sans">
+        <div className="flex h-screen bg-slate-50 overflow-hidden font-sans relative">
+             {/* Ambient Background */}
+            <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
+                <div className="absolute top-[-20%] right-[-10%] w-[800px] h-[800px] bg-purple-300/30 rounded-full blur-[120px] mix-blend-multiply opacity-100 animate-pulse" />
+                <div className="absolute bottom-[-20%] left-[-10%] w-[600px] h-[600px] bg-blue-300/30 rounded-full blur-[100px] mix-blend-multiply opacity-100 animate-pulse" style={{ animationDelay: '2s' }} />
+                <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px]" />
+            </div>
+            
             <Sidebar />
 
-            <div className="flex-1 flex flex-col h-full overflow-hidden bg-slate-50/30">
+            <div className="flex-1 flex flex-col h-full overflow-hidden relative z-10">
                 {/* Header */}
-                <header className="flex-shrink-0 bg-white border-b border-slate-200 z-10">
-                    <div className="w-full px-6 py-4 sm:px-8">
+                <header className="flex-shrink-0 bg-white/70 backdrop-blur-xl border-b border-white/60 z-20 sticky top-0 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
+                    <div className="w-full px-6 py-5 sm:px-8">
                         <div className={cn("flex flex-col lg:flex-row lg:items-center justify-between gap-4", isRTL && "lg:flex-row-reverse")}>
                             <div className={cn("flex items-center gap-5 min-w-0", isRTL && "flex-row-reverse")}>
                                 <button
                                     onClick={() => navigate('/my-events')}
-                                    className={cn("flex items-center text-sm font-medium text-slate-500 hover:text-slate-800 transition-colors group flex-shrink-0", isRTL && "flex-row-reverse")}
+                                    className={cn("flex items-center text-sm font-bold text-slate-500 hover:text-blue-600 transition-all group flex-shrink-0", isRTL && "flex-row-reverse")}
                                 >
-                                    <div className={cn("p-2 rounded-full bg-slate-50 group-hover:bg-slate-100 transition-colors", isRTL ? "ml-2" : "mr-2")}>
-                                        <ArrowLeft size={16} className={cn("text-slate-600", isRTL && "rotate-180")} />
+                                    <div className={cn("p-2 rounded-xl bg-slate-100/50 group-hover:bg-blue-50 group-hover:shadow-sm transition-all", isRTL ? "ml-2" : "mr-2")}>
+                                        <ArrowLeft size={16} strokeWidth={2.5} className={cn("text-slate-500 group-hover:text-blue-600", isRTL && "rotate-180")} />
                                     </div>
                                     <span className="hidden sm:inline">{t('back_to_events')}</span>
                                 </button>
 
-                                <div className="h-10 w-px bg-slate-200 hidden sm:block flex-shrink-0"></div>
+                                <div className="h-8 w-px bg-slate-200/60 hidden sm:block flex-shrink-0 rounded-full"></div>
 
                                 <div className="min-w-0 text-start">
-                                    <h1 className={cn("text-xl sm:text-2xl font-bold text-slate-900 flex flex-wrap items-center gap-2 truncate", isRTL && "text-right")}>
-                                        {t('share_event_title')} <span className="text-slate-300 font-light hidden sm:inline">|</span> <span className="text-slate-600 font-normal truncate">{event.title}</span>
+                                    <h1 className={cn("text-xl sm:text-2xl font-bold bg-gradient-to-r from-slate-900 to-slate-700 bg-clip-text text-transparent flex flex-wrap items-center gap-2 truncate", isRTL && "text-right")}>
+                                        {t('share_event_title')} <span className="text-slate-300 font-light hidden sm:inline">|</span> <span className="text-slate-600 font-semibold truncate">{event.title}</span>
                                     </h1>
-                                    <p className={cn("text-sm text-slate-500 mt-1 truncate", isRTL && "text-right")}>
+                                    <p className={cn("text-sm text-slate-500 mt-1 truncate font-medium", isRTL && "text-right")}>
                                         {t('share_event_subtitle')}
                                     </p>
                                 </div>
@@ -211,14 +218,14 @@ const ShareEventPage: React.FC = () => {
                                 <Button
                                     variant="outline"
                                     onClick={handleResendEmail}
-                                    className="gap-2 h-9 text-xs font-semibold bg-white border-slate-200 hover:bg-slate-50 text-slate-700 flex-1 lg:flex-none justify-center whitespace-nowrap"
+                                    className="gap-2 h-11 text-sm font-bold bg-white/50 backdrop-blur-xl border-white/60 hover:bg-white hover:border-blue-100/50 hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)] text-slate-700 flex-1 lg:flex-none justify-center whitespace-nowrap rounded-xl transition-all"
                                 >
-                                    <Send size={14} />
+                                    <Send size={16} strokeWidth={2.5}/>
                                     {t('resend_email_btn')}
                                 </Button>
                                 <Button
                                     onClick={handleSave}
-                                    className="gap-2 h-9 text-xs font-semibold bg-[#0F172A] hover:bg-[#1E293B] text-white shadow-sm flex-1 lg:flex-none justify-center whitespace-nowrap"
+                                    className="gap-2 h-11 text-sm font-bold bg-slate-900 hover:bg-blue-600 text-white shadow-lg shadow-slate-200 hover:shadow-blue-200 flex-1 lg:flex-none justify-center whitespace-nowrap rounded-xl transition-all active:scale-95"
                                     isLoading={isSaving}
                                 >
                                     {isSaving ? t('saving_label') : t('save_changes')}
@@ -229,13 +236,13 @@ const ShareEventPage: React.FC = () => {
                 </header>
 
                 {/* Content */}
-                <main className="flex-1 overflow-y-auto">
-                    <div className="w-full px-6 py-6 sm:px-8 space-y-4 pb-32 md:pb-6">
+                <main className="flex-1 overflow-y-auto custom-scrollbar">
+                    <div className="w-full max-w-4xl mx-auto px-6 py-8 sm:px-8 space-y-6 pb-32 md:pb-8">
 
                         {/* Guest Access Card */}
                         <ShareCard
-                            icon={<Users size={20} />}
-                            iconBg="bg-blue-50"
+                            icon={<Users size={22} strokeWidth={2.5} />}
+                            iconBg="bg-blue-50/80 shadow-inner"
                             iconColor="text-blue-600"
                             title={t('guest_access_title')}
                             description={t('guest_access_desc')}
@@ -250,8 +257,8 @@ const ShareEventPage: React.FC = () => {
 
                         {/* Selection Mode Card */}
                         <ShareCard
-                            icon={<Star size={20} />}
-                            iconBg="bg-purple-50"
+                            icon={<Star size={22} strokeWidth={2.5} />}
+                            iconBg="bg-purple-50/80 shadow-inner"
                             iconColor="text-purple-600"
                             title={t('selection_mode_title')}
                             description={t('selection_mode_desc')}
@@ -266,8 +273,8 @@ const ShareEventPage: React.FC = () => {
 
                         {/* Full Gallery Access Card */}
                         <ShareCard
-                            icon={<Shield size={20} />}
-                            iconBg="bg-emerald-50"
+                            icon={<Shield size={22} strokeWidth={2.5} />}
+                            iconBg="bg-emerald-50/80 shadow-inner"
                             iconColor="text-emerald-600"
                             title={t('full_access_title')}
                             description={t('full_access_desc')}
@@ -289,24 +296,26 @@ const ShareEventPage: React.FC = () => {
                 isOpen={qrModalState.isOpen}
                 onClose={closeQrModal}
                 title={qrModalState.title}
-                className="max-w-[480px] w-full"
+                className="max-w-md w-full"
             >
                 <div className="flex flex-col items-center justify-center p-6 pb-2">
-                    <p className="text-sm text-slate-500 mb-6 text-center">{t('scan_qr_desc')}</p>
+                    <p className="text-sm text-slate-500 mb-8 text-center font-medium leading-relaxed">{t('scan_qr_desc')}</p>
 
-                    <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm mb-8 inline-block">
+                    <div className="bg-white p-6 rounded-[2rem] border-2 border-slate-100 shadow-[0_20px_40px_-15px_rgba(0,0,0,0.05)] hover:border-blue-100/50 transition-all duration-300 mb-8 inline-block relative group">
+                         {/* Decorative glow */}
+                        <div className="absolute inset-0 bg-blue-500/5 rounded-[2rem] opacity-0 group-hover:opacity-100 transition-opacity blur-xl z-0" />
                         <img
                             src={`https://api.qrserver.com/v1/create-qr-code/?size=800x800&data=${encodeURIComponent(qrModalState.url)}`}
                             alt="QR Code"
-                            className="w-[350px] h-[350px] object-contain block"
+                            className="w-[280px] h-[280px] object-contain block relative z-10"
                         />
                     </div>
 
                     <Button
                         onClick={handleDownloadQr}
-                        className="w-full bg-[#0F172A] hover:bg-[#1E293B] text-white h-12 text-sm font-semibold"
+                        className="w-full bg-slate-900 hover:bg-blue-600 text-white h-12 text-sm font-bold rounded-xl shadow-lg shadow-slate-200 hover:shadow-blue-200 transition-all active:scale-95 border-none"
                     >
-                        <Download size={18} className={isRTL ? "ml-2" : "mr-2"} />
+                        <Download size={18} strokeWidth={2.5} className={isRTL ? "ml-2" : "mr-2"} />
                         {t('download_qr_btn')}
                     </Button>
                 </div>
@@ -418,55 +427,55 @@ const ShareCard: React.FC<ShareCardProps> = ({
                 </div>
 
                 {/* Footer / Security Row */}
-                <div className={cn("flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-5 border-t border-slate-100", isRTL && "sm:flex-row-reverse")}>
+                <div className={cn("flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-5 border-t border-slate-100/60", isRTL && "sm:flex-row-reverse")}>
                     <div className={cn("flex items-center gap-3 sm:gap-6 w-full sm:w-auto", isRTL && "flex-row-reverse")}>
-                        <div className="text-slate-300 flex-shrink-0">
-                            <Lock size={16} />
+                        <div className="text-slate-300 flex-shrink-0 bg-slate-50 p-1.5 rounded-lg shadow-inner">
+                            <Lock size={14} strokeWidth={2.5} />
                         </div>
                         <div className={cn("flex items-center gap-3 flex-1 sm:flex-auto", isRTL && "flex-row-reverse")}>
-                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">{t('access_pin_label')}</span>
+                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest whitespace-nowrap">{t('access_pin_label')}</span>
 
                             {isEditingPin && onPinChange ? (
                                 <input
                                     type="text"
                                     value={pin}
                                     onChange={(e) => onPinChange(e.target.value)}
-                                    className="w-20 px-2 py-0.5 text-sm font-bold text-sky-600 bg-sky-50 border border-sky-200 rounded font-mono text-center focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+                                    className="w-20 px-2 py-0.5 text-sm font-bold text-blue-600 bg-blue-50/50 border border-blue-200 rounded-lg font-mono text-center focus:outline-none focus:ring-4 focus:ring-blue-100/50 shadow-inner"
                                     maxLength={8}
                                     autoFocus
                                     onBlur={() => setIsEditingPin(false)}
                                     onKeyDown={(e) => e.key === 'Enter' && setIsEditingPin(false)}
                                 />
                             ) : (
-                                <span className="text-sm font-bold text-slate-900 font-mono tracking-wide px-1">{pin}</span>
+                                <span className="text-sm font-black text-slate-900 font-mono tracking-widest px-1 drop-shadow-sm">{pin}</span>
                             )}
 
                             {onPinChange && (
                                 <button
                                     onClick={() => setIsEditingPin(!isEditingPin)}
-                                    className="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-full transition-colors"
+                                    className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all"
                                     title={isEditingPin ? "Save PIN" : "Edit PIN"}
                                 >
-                                    {isEditingPin ? <Check size={12} strokeWidth={3} /> : <Pencil size={12} />}
+                                    {isEditingPin ? <Check size={14} strokeWidth={3} /> : <Pencil size={14} strokeWidth={2.5}/>}
                                 </button>
                             )}
 
                             <button
                                 onClick={() => handleCopy(pin, setPinCopied)}
-                                className="text-[10px] font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded hover:bg-slate-200 transition-colors"
+                                className="text-[10px] font-bold text-slate-500 bg-slate-100/80 hover:bg-slate-200 hover:text-slate-700 px-2.5 py-1 rounded-md transition-all shadow-sm"
                             >
                                 {pinCopied ? t('copied_label') : t('copy_label')}
                             </button>
                         </div>
                     </div>
 
-                    <div className={cn("flex items-center justify-between sm:justify-end gap-4 sm:gap-6 w-full sm:w-auto pl-9 sm:pl-0", isRTL && "flex-row-reverse")}>
-                        <div className={cn("flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200", isRTL && "flex-row-reverse")}>
-                            <Lock size={10} className="text-slate-400" />
-                            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wide">{t('active_status')}</span>
+                    <div className={cn("flex items-center justify-between sm:justify-end gap-4 sm:gap-6 w-full sm:w-auto pl-10 sm:pl-0", isRTL && "flex-row-reverse")}>
+                        <div className={cn("flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50/50 border border-emerald-100/50 shadow-sm", isRTL && "flex-row-reverse")}>
+                            <Lock size={10} className="text-emerald-500" strokeWidth={3} />
+                            <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-widest">{t('active_status')}</span>
                         </div>
-                        <div className={cn("flex items-center gap-3", isRTL && "flex-row-reverse")}>
-                            <span className="text-xs font-medium text-slate-600">{t('require_pin_label')}</span>
+                        <div className={cn("flex items-center gap-3 bg-slate-50/50 px-3 py-1.5 rounded-xl border border-slate-100/50", isRTL && "flex-row-reverse")}>
+                            <span className="text-[11px] font-bold text-slate-600">{t('require_pin_label')}</span>
                             <Switch checked={isPinRequired} onCheckedChange={onTogglePin} />
                         </div>
                     </div>
