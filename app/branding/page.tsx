@@ -362,16 +362,20 @@ const BrandingPage: React.FC = () => {
     };
 
     return (
-        <div className="flex h-screen bg-slate-50 overflow-hidden font-sans">
+        <div className="flex h-screen bg-slate-50 overflow-hidden font-sans relative">
+            {/* Ambient Background */}
+            <div className="absolute top-[-20%] right-[-10%] w-[800px] h-[800px] bg-purple-300/30 rounded-full blur-[120px] mix-blend-multiply opacity-100 animate-pulse pointer-events-none z-0"></div>
+            <div className="absolute bottom-[-20%] left-[-10%] w-[600px] h-[600px] bg-blue-300/30 rounded-full blur-[100px] mix-blend-multiply opacity-100 animate-pulse pointer-events-none z-0"></div>
+
             <Sidebar />
 
-            <div className="flex-1 flex flex-col h-full overflow-hidden">
+            <div className="flex-1 flex flex-col h-full overflow-hidden z-10 relative">
                 {/* Header */}
-                <header className="flex-shrink-0 bg-white border-b border-slate-200 px-4 sm:px-8 py-6">
+                <header className="flex-shrink-0 bg-white/70 backdrop-blur-xl border-b border-white/20 px-4 sm:px-8 py-6 sticky top-0 z-20">
                     <div className={cn("flex flex-col sm:flex-row sm:items-center justify-between mb-6 gap-4", isRTL && "sm:flex-row-reverse")}>
-                        <h1 className={cn("text-2xl font-bold text-slate-900", isRTL && "text-right")}>{t('branding_title')}</h1>
+                        <h1 className={cn("text-2xl font-bold bg-gradient-to-r from-slate-900 to-slate-700 bg-clip-text text-transparent tracking-tight", isRTL && "text-right")}>{t('branding_title')}</h1>
                         <Button
-                            className="bg-[#0F172A] hover:bg-[#1E293B] text-white w-full sm:w-auto"
+                            className="bg-[#0F172A] hover:bg-[#1E293B] text-white w-full sm:w-auto shadow-lg rounded-xl transition-all duration-300 active:scale-95"
                             onClick={openAddModal}
                         >
                             <Plus size={18} className={isRTL ? "ml-2" : "mr-2"} />
@@ -387,24 +391,24 @@ const BrandingPage: React.FC = () => {
                                 placeholder={t('search_branding_placeholder')}
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
-                                className={cn("w-full py-2.5 bg-white border border-slate-200 rounded-lg text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-300 transition-shadow text-start", isRTL ? "pr-10 pl-4" : "pl-10 pr-4")}
+                                className={cn("w-full py-2.5 bg-white/60 backdrop-blur-md border border-white/40 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/20 focus:bg-white transition-all shadow-sm text-start", isRTL ? "pr-10 pl-4" : "pl-10 pr-4")}
                             />
                         </div>
                     </div>
                 </header>
 
                 {/* Content */}
-                <main className="flex-1 overflow-y-auto p-4 sm:p-8">
+                <main className="flex-1 overflow-y-auto p-4 sm:p-8 bg-transparent">
 
                     {/* MOBILE VIEW: Card List (< md) */}
                     <div className="md:hidden space-y-4">
                         {filteredData.length === 0 ? (
-                            <div className="text-center py-12 text-slate-400 bg-white rounded-xl border border-slate-200">
+                            <div className="text-center py-12 text-slate-400 bg-white/60 backdrop-blur-xl rounded-2xl border border-white/40 shadow-sm">
                                 <p>{t('no_branding_found')}</p>
                             </div>
                         ) : (
                             filteredData.map(item => (
-                                <div key={item.id} className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm text-start">
+                                <div key={item.id} className="bg-white/60 backdrop-blur-xl rounded-2xl border border-white/40 p-5 shadow-lg shadow-slate-200/50 hover:-translate-y-1 hover:shadow-xl transition-all duration-300 text-start group">
                                     {/* Header: Select + Logo + Name + Status */}
                                     <div className={cn("flex items-start justify-between mb-4", isRTL && "flex-row-reverse")}>
                                         <div className={cn("flex items-center gap-3 overflow-hidden", isRTL && "flex-row-reverse")}>
@@ -418,7 +422,7 @@ const BrandingPage: React.FC = () => {
                                             {/* Logo/Icon */}
                                             <div className="flex-shrink-0">
                                                 {item.logo ? (
-                                                    <div className="w-10 h-10 rounded-lg border border-slate-200 bg-white p-1 flex items-center justify-center overflow-hidden">
+                                                    <div className="w-12 h-12 rounded-xl border border-slate-200/60 bg-white/80 p-1 flex items-center justify-center overflow-hidden shadow-sm">
                                                         <img src={item.logo} alt="Brand Logo" className="w-full h-full object-contain" />
                                                     </div>
                                                 ) : (
@@ -427,10 +431,10 @@ const BrandingPage: React.FC = () => {
                                             </div>
 
                                             <div className={cn("min-w-0 text-start", isRTL && "text-right")}>
-                                                <h3 className="font-bold text-slate-900 text-sm truncate">{item.name}</h3>
+                                                <h3 className="font-bold text-slate-900 text-base truncate">{item.name}</h3>
                                                 <a
                                                     href={item.website !== 'N/A' ? `https://${item.website}` : '#'}
-                                                    className="text-xs text-blue-600 truncate block"
+                                                    className="text-sm text-blue-600 hover:text-blue-700 truncate block transition-colors"
                                                     target="_blank"
                                                     rel="noopener noreferrer"
                                                 >
@@ -438,48 +442,46 @@ const BrandingPage: React.FC = () => {
                                                 </a>
                                             </div>
                                         </div>
-
-
                                     </div>
 
                                     {/* ... rest of mobile card ... */}
 
-                                    <div className={cn("flex items-center gap-2 mb-4", isRTL ? "pr-9" : "pl-9", isRTL && "flex-row-reverse")}>
+                                    <div className={cn("flex items-center gap-2 mb-4", isRTL ? "pr-10" : "pl-10", isRTL && "flex-row-reverse")}>
                                         {item.instagram && (
-                                            <div className="w-6 h-6 rounded-full bg-pink-50 border border-pink-100 flex items-center justify-center text-pink-600">
-                                                <Instagram size={12} />
+                                            <div className="w-7 h-7 rounded-full bg-pink-50 border border-pink-100 flex items-center justify-center text-pink-600 shadow-sm hover:scale-110 transition-transform cursor-pointer">
+                                                <Instagram size={14} />
                                             </div>
                                         )}
                                         {item.facebook && (
-                                            <div className="w-6 h-6 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
-                                                <Facebook size={12} />
+                                            <div className="w-7 h-7 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shadow-sm hover:scale-110 transition-transform cursor-pointer">
+                                                <Facebook size={14} />
                                             </div>
                                         )}
                                         {item.youtube && (
-                                            <div className="w-6 h-6 rounded-full bg-red-50 border border-red-100 flex items-center justify-center text-red-600">
-                                                <Youtube size={12} />
+                                            <div className="w-7 h-7 rounded-full bg-red-50 border border-red-100 flex items-center justify-center text-red-600 shadow-sm hover:scale-110 transition-transform cursor-pointer">
+                                                <Youtube size={14} />
                                             </div>
                                         )}
                                         {!item.instagram && !item.facebook && !item.youtube && (
-                                            <span className="text-slate-300 text-xs">-</span>
+                                            <span className="text-slate-400 text-sm italic">No socials</span>
                                         )}
                                     </div>
 
                                     {/* Footer: Date + Actions */}
-                                    <div className={cn("flex items-center justify-between pt-3 border-t border-slate-50", isRTL && "flex-row-reverse")}>
-                                        <span className="text-[10px] text-slate-400 font-medium">Updated {item.lastUpdated}</span>
-                                        <div className={cn("flex gap-2", isRTL && "flex-row-reverse")}>
+                                    <div className={cn("flex items-center justify-between pt-4 border-t border-slate-200/60 mt-2", isRTL && "flex-row-reverse")}>
+                                        <span className="text-[11px] text-slate-500 font-medium">Updated {item.lastUpdated}</span>
+                                        <div className={cn("flex gap-2 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity", isRTL && "flex-row-reverse")}>
                                             <button
                                                 onClick={() => handleEditClick(item)}
-                                                className="p-2 bg-slate-50 text-slate-500 rounded-lg hover:bg-slate-100 border border-slate-100 transition-colors"
+                                                className="p-2 bg-slate-100/80 text-slate-600 rounded-xl hover:bg-slate-200 hover:text-slate-900 border border-transparent hover:border-slate-300 transition-all shadow-sm"
                                             >
-                                                <Pencil size={14} />
+                                                <Pencil size={16} />
                                             </button>
                                             <button
                                                 onClick={() => handleDeleteClick(item)}
-                                                className="p-2 bg-red-50 text-red-500 rounded-lg hover:bg-red-100 border border-red-100 transition-colors"
+                                                className="p-2 bg-red-50/80 text-red-500 rounded-xl hover:bg-red-100 hover:text-red-700 border border-transparent hover:border-red-200 transition-all shadow-sm"
                                             >
-                                                <Trash2 size={14} />
+                                                <Trash2 size={16} />
                                             </button>
                                         </div>
                                     </div>
@@ -489,9 +491,9 @@ const BrandingPage: React.FC = () => {
                     </div>
 
                     {/* DESKTOP VIEW: Table (>= md) */}
-                    <div className="hidden md:block bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div className="hidden md:block bg-white/60 backdrop-blur-xl rounded-3xl border border-white/40 shadow-xl overflow-hidden mb-8">
                         {/* Table Header */}
-                        <div className={cn("grid grid-cols-[50px_2fr_2fr_1.5fr_1fr_80px] gap-4 px-6 py-4 bg-white border-b border-slate-100 text-[11px] font-bold text-slate-400 uppercase tracking-wider items-center min-w-[800px] text-start", isRTL && "flex-row-reverse text-right")}>
+                        <div className={cn("grid grid-cols-[50px_2fr_2fr_1.5fr_1fr_80px] gap-4 px-6 py-5 bg-white/40 border-b border-white/40 text-[11px] font-bold text-slate-500 uppercase tracking-wider items-center min-w-[800px] text-start backdrop-blur-md", isRTL && "flex-row-reverse text-right")}>
                             <div className="flex justify-center">
                                 <input type="checkbox" className="rounded border-slate-300 text-slate-900 focus:ring-slate-900" />
                             </div>
@@ -504,18 +506,20 @@ const BrandingPage: React.FC = () => {
                         </div>
 
                         {/* Table Body */}
-                        <div className="divide-y divide-slate-50 overflow-x-auto custom-scrollbar">
+                        <div className="divide-y divide-slate-100/50 overflow-x-auto custom-scrollbar">
                             <div className="min-w-[800px]">
                                 {filteredData.length === 0 ? (
-                                    <div className="py-12 flex flex-col items-center justify-center text-slate-400">
-                                        <Search size={32} className="mb-3 opacity-20" />
-                                        <p className="text-sm">{t('no_branding_found')}</p>
+                                    <div className="py-16 flex flex-col items-center justify-center text-slate-400 bg-white/20">
+                                        <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center mb-4 shadow-inner">
+                                           <Search size={28} className="text-slate-300" />
+                                        </div>
+                                        <p className="text-base font-medium">{t('no_branding_found')}</p>
                                     </div>
                                 ) : (
                                     filteredData.map((item) => (
                                         <div
                                             key={item.id}
-                                            className={cn("grid grid-cols-[50px_2fr_2fr_1.5fr_1fr_80px] gap-4 px-6 py-4 items-center hover:bg-slate-50 transition-colors group text-start", isRTL && "flex-row-reverse text-right")}
+                                            className={cn("grid grid-cols-[50px_2fr_2fr_1.5fr_1fr_80px] gap-4 px-6 py-5 items-center hover:bg-white/60 transition-all duration-300 group text-start", isRTL && "flex-row-reverse text-right")}
                                         >
                                             <div className="flex justify-center">
                                                 <input
@@ -528,58 +532,58 @@ const BrandingPage: React.FC = () => {
 
                                             <div className={cn("flex items-center gap-4", isRTL && "flex-row-reverse")}>
                                                 {item.logo ? (
-                                                    <div className="w-10 h-10 rounded-lg border border-slate-200 bg-white p-1 flex items-center justify-center overflow-hidden">
+                                                    <div className="w-12 h-12 rounded-xl border border-slate-200/60 bg-white shadow-sm p-1.5 flex items-center justify-center overflow-hidden transition-transform group-hover:scale-105">
                                                         <img src={item.logo} alt="Brand Logo" className="w-full h-full object-contain" />
                                                     </div>
                                                 ) : (
                                                     getIcon(item.iconType)
                                                 )}
-                                                <span className="font-bold text-sm text-slate-900">{item.name}</span>
+                                                <span className="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors">{item.name}</span>
                                             </div>
 
-                                            <div className={cn("flex items-center gap-1.5 group/link cursor-pointer overflow-hidden", isRTL && "flex-row-reverse")}>
-                                                <span className="text-sm font-medium text-blue-600 group-hover/link:underline truncate">{item.website}</span>
-                                                <ExternalLink size={12} className="text-blue-400 opacity-0 group-hover/link:opacity-100 transition-opacity flex-shrink-0" />
+                                            <div className={cn("flex items-center gap-2 group/link cursor-pointer overflow-hidden", isRTL && "flex-row-reverse")}>
+                                                <span className="text-sm font-medium text-slate-600 group-hover/link:text-blue-600 transition-colors truncate">{item.website}</span>
+                                                <ExternalLink size={14} className="text-blue-400 opacity-0 group-hover/link:opacity-100 transition-all -translate-x-2 group-hover/link:translate-x-0 flex-shrink-0" />
                                             </div>
 
                                             {/* Socials Column */}
-                                            <div className={cn("flex items-center gap-2", isRTL && "flex-row-reverse")}>
+                                            <div className={cn("flex items-center gap-2.5", isRTL && "flex-row-reverse")}>
                                                 {item.instagram && (
-                                                    <div className="w-6 h-6 rounded-full bg-pink-50 border border-pink-100 flex items-center justify-center text-pink-600" title="Instagram">
-                                                        <Instagram size={12} />
+                                                    <div className="w-8 h-8 rounded-full bg-pink-50/80 border border-pink-100 flex items-center justify-center text-pink-600 shadow-sm hover:scale-110 hover:bg-pink-100 transition-all cursor-pointer" title="Instagram">
+                                                        <Instagram size={14} />
                                                     </div>
                                                 )}
                                                 {item.facebook && (
-                                                    <div className="w-6 h-6 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600" title="Facebook">
-                                                        <Facebook size={12} />
+                                                    <div className="w-8 h-8 rounded-full bg-blue-50/80 border border-blue-100 flex items-center justify-center text-blue-600 shadow-sm hover:scale-110 hover:bg-blue-100 transition-all cursor-pointer" title="Facebook">
+                                                        <Facebook size={14} />
                                                     </div>
                                                 )}
                                                 {item.youtube && (
-                                                    <div className="w-6 h-6 rounded-full bg-red-50 border border-red-100 flex items-center justify-center text-red-600" title="YouTube">
-                                                        <Youtube size={12} />
+                                                    <div className="w-8 h-8 rounded-full bg-red-50/80 border border-red-100 flex items-center justify-center text-red-600 shadow-sm hover:scale-110 hover:bg-red-100 transition-all cursor-pointer" title="YouTube">
+                                                        <Youtube size={14} />
                                                     </div>
                                                 )}
                                                 {!item.instagram && !item.facebook && !item.youtube && (
-                                                    <span className="text-slate-300 text-xs">-</span>
+                                                    <span className="text-slate-400 text-sm italic">-</span>
                                                 )}
                                             </div>
 
-
-
-                                            <div className="text-sm text-slate-500">
+                                            <div className="text-sm text-slate-500 font-medium">
                                                 {item.lastUpdated}
                                             </div>
 
-                                            <div className={cn("flex gap-2", isRTL ? "justify-start" : "justify-end")}>
+                                            <div className={cn("flex gap-2 opacity-0 group-hover:opacity-100 transition-all duration-300 translate-x-2 group-hover:translate-x-0", isRTL ? "justify-start" : "justify-end")}>
                                                 <button
                                                     onClick={() => handleEditClick(item)}
-                                                    className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-200 rounded transition-colors"
+                                                    className="p-2 text-slate-400 hover:text-slate-800 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl shadow-sm transition-all hover:scale-105"
+                                                    title="Edit"
                                                 >
                                                     <Pencil size={16} />
                                                 </button>
                                                 <button
                                                     onClick={() => handleDeleteClick(item)}
-                                                    className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
+                                                    className="p-2 text-red-400 hover:text-red-700 bg-white hover:bg-red-50 border border-red-100 rounded-xl shadow-sm transition-all hover:scale-105"
+                                                    title="Delete"
                                                 >
                                                     <Trash2 size={16} />
                                                 </button>
@@ -592,19 +596,19 @@ const BrandingPage: React.FC = () => {
 
                         {/* Pagination Footer */}
                         {filteredData.length > 0 && (
-                            <div className={cn("flex items-center justify-between px-6 py-4 border-t border-slate-100 bg-slate-50/50", isRTL && "flex-row-reverse")}>
+                            <div className={cn("flex items-center justify-between px-6 py-4 border-t border-white/40 bg-white/40 backdrop-blur-md", isRTL && "flex-row-reverse")}>
                                 <p className="text-xs font-medium text-slate-500">
                                     {t('showing_results').replace('{count}', filteredData.length.toString())}
                                 </p>
 
                                 <div className={cn("flex items-center gap-2", isRTL && "flex-row-reverse")}>
-                                    <button className="flex items-center px-3 py-1.5 bg-white border border-slate-200 rounded text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-colors disabled:opacity-50">
+                                    <button className="flex items-center px-4 py-2 bg-white/80 border border-slate-200/60 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-50 hover:shadow-sm transition-all disabled:opacity-50">
                                         {t('previous_btn')}
                                     </button>
-                                    <button className="w-7 h-7 bg-[#0F172A] text-white rounded text-xs font-bold flex items-center justify-center">
+                                    <button className="w-8 h-8 bg-[#0F172A] text-white rounded-lg text-xs font-bold flex items-center justify-center shadow-md">
                                         1
                                     </button>
-                                    <button className="flex items-center px-3 py-1.5 bg-white border border-slate-200 rounded text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-colors disabled:opacity-50">
+                                    <button className="flex items-center px-4 py-2 bg-white/80 border border-slate-200/60 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-50 hover:shadow-sm transition-all disabled:opacity-50">
                                         {t('next_btn')}
                                     </button>
                                 </div>
@@ -656,38 +660,36 @@ const BrandingPage: React.FC = () => {
                 isOpen={isAddModalOpen}
                 onClose={() => setIsAddModalOpen(false)}
                 title={editingId ? t('edit_brand_identity_title') : t('new_brand_identity_title')}
-                className="max-w-7xl w-full h-[90vh]"
-                contentClassName="p-0 overflow-hidden flex flex-col"
+                className="max-w-[70rem] w-full h-[85vh] md:h-[80vh] rounded-[2rem] shadow-2xl"
+                contentClassName="p-0 overflow-hidden flex flex-col bg-white"
             >
-                <div className={cn("flex flex-col lg:flex-row h-full bg-slate-50 lg:overflow-hidden overflow-y-auto", isRTL && "lg:flex-row-reverse")}>
+                <div className={cn("flex flex-col lg:flex-row h-full bg-white overflow-y-auto lg:overflow-hidden", isRTL && "lg:flex-row-reverse")}>
                     {/* Left Column: Form Configuration */}
-                    <div className="flex-1 flex flex-col border-r border-slate-200 lg:h-full h-auto bg-slate-50">
-                        <div className="flex-1 lg:overflow-y-auto custom-scrollbar p-4 sm:p-8 space-y-8 h-auto">
+                    <div className="flex-1 flex flex-col lg:h-full h-auto bg-white relative z-10 w-full lg:w-3/5">
+                        <div className="flex-1 lg:overflow-y-auto custom-scrollbar p-6 sm:p-10 space-y-12 h-auto">
 
                             {/* Section: Watermark & Logo */}
                             <div className="space-y-6">
-                                <div className={cn("flex flex-col sm:flex-row sm:items-center justify-between gap-2", isRTL && "sm:flex-row-reverse")}>
-                                    <div className={cn("text-start", isRTL && "text-right")}>
-                                        <h3 className={cn("text-lg font-bold text-slate-900 flex items-center gap-2", isRTL && "flex-row-reverse")}>
-                                            <div className="w-8 h-8 rounded-lg bg-orange-100 flex items-center justify-center text-orange-600">
-                                                <ImageIcon size={18} />
-                                            </div>
-                                            {t('logo_watermark_section')}
-                                        </h3>
-                                        <p className={cn("text-sm text-slate-500", isRTL ? "mr-10" : "ml-10")}>{t('logo_watermark_desc')}</p>
-                                    </div>
+                                <div className={cn("text-start", isRTL && "text-right")}>
+                                    <h3 className={cn("text-base font-bold text-slate-900 flex items-center gap-3", isRTL && "flex-row-reverse")}>
+                                        <div className="w-8 h-8 rounded-lg bg-orange-50 flex items-center justify-center text-orange-500 shadow-sm border border-orange-100/50">
+                                            <ImageIcon size={16} />
+                                        </div>
+                                        {t('logo_watermark_section')}
+                                    </h3>
+                                    <p className={cn("text-sm text-slate-500 mt-1", isRTL ? "mr-11" : "ml-11")}>{t('logo_watermark_desc')}</p>
                                 </div>
 
-                                <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-                                    <div className={cn("flex flex-col md:flex-row gap-8", isRTL && "md:flex-row-reverse")}>
+                                <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm ring-1 ring-slate-100">
+                                    <div className={cn("flex flex-col xl:flex-row gap-8", isRTL && "xl:flex-row-reverse")}>
                                         {/* Upload */}
-                                        <div className="flex-1">
-                                            <label className={cn("text-xs font-bold text-slate-700 uppercase tracking-wider ml-1 mb-3 block text-start", isRTL && "text-right")}>{t('upload_logo_label')}</label>
+                                        <div className="flex-2 w-full xl:w-2/3">
+                                            <label className={cn("text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-3 block text-start", isRTL && "text-right")}>{t('upload_logo_label')}</label>
                                             <div
                                                 className={cn(
-                                                    "w-full aspect-square md:aspect-video border-2 border-dashed rounded-xl flex flex-col items-center justify-center cursor-pointer transition-all group relative bg-slate-50",
-                                                    isDragging ? "border-blue-500 bg-blue-50" : "border-slate-300 hover:border-slate-400 hover:bg-slate-100",
-                                                    logoPreview && "border-solid border-slate-200 bg-white"
+                                                    "w-full h-48 border-2 border-dashed rounded-2xl flex flex-col items-center justify-center cursor-pointer transition-all duration-300 group relative",
+                                                    isDragging ? "border-blue-400 bg-blue-50/50" : "border-slate-300 hover:border-blue-300 bg-slate-50/50",
+                                                    logoPreview && "border-solid border-slate-200 bg-slate-50/30"
                                                 )}
                                                 onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
                                                 onDragLeave={() => setIsDragging(false)}
@@ -703,65 +705,73 @@ const BrandingPage: React.FC = () => {
                                                 />
 
                                                 {logoPreview ? (
-                                                    <div className="relative w-full h-full p-4 flex items-center justify-center">
-                                                        <img src={logoPreview} alt="Logo" className="max-w-full max-h-full object-contain" />
+                                                    <div className="relative w-full h-full p-6 flex items-center justify-center">
+                                                        <img src={logoPreview} alt="Logo" className="max-w-full max-h-full object-contain drop-shadow-sm" />
                                                         <button
                                                             onClick={removeLogo}
-                                                            className="absolute top-2 right-2 p-1.5 bg-white text-slate-500 border border-slate-200 rounded-lg hover:text-red-500 hover:border-red-200 shadow-sm transition-colors"
+                                                            className="absolute top-4 right-4 p-2 bg-white text-slate-400 border border-slate-200 rounded-xl hover:text-red-500 hover:border-red-200 hover:bg-red-50 shadow-sm transition-all hover:scale-105"
                                                         >
                                                             <Trash2 size={16} />
                                                         </button>
                                                     </div>
                                                 ) : (
-                                                    <div className="flex flex-col items-center gap-3 text-slate-500">
-                                                        <div className="w-12 h-12 rounded-full bg-white border border-slate-200 shadow-sm flex items-center justify-center group-hover:scale-110 transition-transform">
-                                                            <Upload size={20} className="text-slate-400" />
+                                                    <div className="flex flex-col items-center gap-4 text-slate-400 transition-transform duration-300 group-hover:-translate-y-1">
+                                                        <div className="w-12 h-12 rounded-full bg-white border border-slate-200 shadow-sm flex items-center justify-center group-hover:border-blue-200 group-hover:text-blue-500 transition-colors">
+                                                            <Upload size={20} className="text-slate-500" />
                                                         </div>
                                                         <div className="text-center">
-                                                            <p className="text-sm font-semibold text-slate-700">Click to upload</p>
-                                                            <p className="text-xs text-slate-400 mt-1">SVG, PNG, JPG (max 2MB)</p>
+                                                            <p className="text-sm font-bold text-slate-700 group-hover:text-slate-900 transition-colors">Click to upload</p>
+                                                            <p className="text-xs text-slate-400 mt-1 font-medium">SVG, PNG, JPG (max 2MB)</p>
                                                         </div>
                                                     </div>
                                                 )}
                                             </div>
 
                                             {/* Logo Controls: Opacity & Size */}
-                                            <div className="mt-8 pt-6 border-t border-slate-100 space-y-6">
-                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                            <div className="mt-6 space-y-5">
+                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
                                                     <div className="space-y-3">
                                                         <div className="flex justify-between items-center">
-                                                            <label className="text-[11px] font-bold text-slate-700 uppercase tracking-widest">Logo Opacity</label>
-                                                            <span className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded">{logoOpacity}%</span>
+                                                            <label className="text-[10px] font-bold text-slate-600 uppercase tracking-widest">Logo Opacity</label>
+                                                            <span className="text-[10px] font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">{logoOpacity}%</span>
                                                         </div>
-                                                        <input
-                                                            type="range"
-                                                            min="10" max="100"
-                                                            value={logoOpacity}
-                                                            onChange={(e) => setLogoOpacity(parseInt(e.target.value))}
-                                                            className="w-full h-1.5 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-blue-600"
-                                                        />
+                                                        <div className="relative w-full h-[6px] bg-slate-100 rounded-full overflow-hidden">
+                                                            <div className="absolute top-0 left-0 h-full bg-[#2563EB] rounded-full pointer-events-none" style={{ width: `${logoOpacity}%` }}></div>
+                                                            <input
+                                                                type="range"
+                                                                min="10" max="100"
+                                                                value={logoOpacity}
+                                                                onChange={(e) => setLogoOpacity(parseInt(e.target.value))}
+                                                                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                                                            />
+                                                        </div>
                                                     </div>
                                                     <div className="space-y-3">
                                                         <div className="flex justify-between items-center">
-                                                            <label className="text-[11px] font-bold text-slate-700 uppercase tracking-widest">Logo Size</label>
-                                                            <span className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded">{logoSize}%</span>
+                                                            <label className="text-[10px] font-bold text-slate-600 uppercase tracking-widest">Logo Size</label>
+                                                            <span className="text-[10px] font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">{logoSize}%</span>
                                                         </div>
-                                                        <input
-                                                            type="range"
-                                                            min="5" max="100"
-                                                            value={logoSize}
-                                                            onChange={(e) => setLogoSize(parseInt(e.target.value))}
-                                                            className="w-full h-1.5 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-blue-600"
-                                                        />
+                                                        <div className="relative w-full h-[6px] bg-slate-100 rounded-full overflow-hidden">
+                                                            <div className="absolute top-0 left-0 h-full bg-[#2563EB] rounded-full pointer-events-none" style={{ width: `${(logoSize/100)*100}%` }}></div>
+                                                            <input
+                                                                type="range"
+                                                                min="5" max="100"
+                                                                value={logoSize}
+                                                                onChange={(e) => setLogoSize(parseInt(e.target.value))}
+                                                                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                                                            />
+                                                        </div>
                                                     </div>
                                                 </div>
                                             </div>
                                         </div>
 
                                         {/* Position Selector for Logo */}
-                                        <div className="w-full md:w-48">
-                                            <label className={cn("text-xs font-bold text-slate-700 uppercase tracking-wider ml-1 mb-3 block text-start", isRTL && "text-right")}>{t('logo_position_label')}</label>
-                                            <PositionSelector current={watermarkPosition} onChange={setWatermarkPosition} />
+                                        <div className="w-full xl:w-48 flex-shrink-0">
+                                            <label className={cn("text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-3 block text-start", isRTL && "text-right")}>{t('logo_position_label')}</label>
+                                            <div className="bg-slate-50/50 p-4 rounded-[1.25rem] border border-slate-100 inline-block w-full">
+                                                <PositionSelector current={watermarkPosition} onChange={setWatermarkPosition} />
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -770,145 +780,109 @@ const BrandingPage: React.FC = () => {
                             {/* Section: Brand Identity */}
                             <div className="space-y-6">
                                 <div className={cn("text-start", isRTL && "text-right")}>
-                                    <h3 className={cn("text-lg font-bold text-slate-900 flex items-center gap-2", isRTL && "flex-row-reverse")}>
-                                        <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center text-blue-600">
-                                            <Layout size={18} />
+                                    <h3 className={cn("text-base font-bold text-slate-900 flex items-center gap-3", isRTL && "flex-row-reverse")}>
+                                        <div className="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center text-blue-600 shadow-sm border border-blue-100/50">
+                                            <Layout size={16} />
                                         </div>
                                         {t('brand_identity_section')}
                                     </h3>
-                                    <p className={cn("text-sm text-slate-500", isRTL ? "mr-10" : "ml-10")}>{t('brand_identity_desc')}</p>
+                                    <p className={cn("text-sm text-slate-500 mt-1", isRTL ? "mr-11" : "ml-11")}>{t('brand_identity_desc')}</p>
                                 </div>
 
-                                <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6 relative">
-                                    <div className={cn("absolute top-6 w-32 z-10 hidden sm:block", isRTL ? "left-6" : "right-6")}>
-                                        <label className={cn("text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2 block", isRTL ? "text-left" : "text-right")}>{t('text_position_label')}</label>
-                                        <div className={cn("scale-75", isRTL ? "origin-top-left" : "origin-top-right")}>
+                                <div className="bg-white rounded-2xl border border-slate-100 shadow-sm ring-1 ring-slate-100 p-6 sm:p-8 space-y-6 relative overflow-hidden">
+                                     <div className={cn("absolute top-8 w-32 z-10 hidden xl:block", isRTL ? "left-8" : "right-8")}>
+                                        <label className={cn("text-[8px] font-bold text-slate-400 uppercase tracking-widest mb-2 block", isRTL ? "text-left" : "text-right")}>{t('text_position_label')}</label>
+                                        <div className={cn("scale-[0.80] bg-slate-50/50 p-3 rounded-2xl border border-slate-100", isRTL ? "origin-top-left" : "origin-top-right")}>
                                             <PositionSelector current={detailsPosition} onChange={setDetailsPosition} />
                                         </div>
                                     </div>
 
                                     {/* Mobile Text Position Selector */}
-                                    <div className="block sm:hidden mb-4 text-start">
-                                        <label className={cn("text-xs font-bold text-slate-700 uppercase tracking-wider mb-2 block", isRTL && "text-right")}>{t('text_position_label')}</label>
-                                        <PositionSelector current={detailsPosition} onChange={setDetailsPosition} />
-                                    </div>
-
-                                    <div className={cn(isRTL ? "sm:pl-36" : "sm:pr-36")}>
-                                        <ModernInput
-                                            label={`${t('brand_name_label')} *`}
-                                            name="brandName"
-                                            value={formData.brandName}
-                                            onChange={handleInputChange}
-                                            placeholder={t('brand_name_placeholder')}
-                                            icon={<Layout size={16} />}
-                                        />
-                                    </div>
-
-                                    <div>
-                                        <div className="flex justify-between items-center mb-1">
-                                            <label className={cn("text-xs font-bold text-slate-700 uppercase tracking-wider block", isRTL && "text-right")}>{t('website_label')}</label>
+                                    <div className="block xl:hidden mb-6 text-start">
+                                        <label className={cn("text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-3 block", isRTL && "text-right")}>{t('text_position_label')}</label>
+                                        <div className="bg-slate-50/50 p-4 rounded-2xl border border-slate-100 inline-block">
+                                            <PositionSelector current={detailsPosition} onChange={setDetailsPosition} />
                                         </div>
-                                        <ModernInput
-                                            name="website"
-                                            value={formData.website}
-                                            onChange={handleInputChange}
-                                            placeholder={t('website_placeholder')}
-                                            icon={<Globe size={16} />}
-                                        />
                                     </div>
 
+                                    <div className={cn("grid grid-cols-1 gap-6", isRTL ? "xl:pl-32" : "xl:pr-32")}>
+                                        <div>
+                                            <label className={cn("text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-2 block text-start", isRTL && "text-right")}>{t('brand_name_label')} *</label>
+                                            <input
+                                                name="brandName"
+                                                value={formData.brandName}
+                                                onChange={handleInputChange}
+                                                placeholder="e.g. Acme Photography"
+                                                className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-colors"
+                                            />
+                                        </div>
 
+                                        <div>
+                                            <label className={cn("text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-2 block text-start", isRTL && "text-right")}>{t('website_label')}</label>
+                                            <input
+                                                name="website"
+                                                value={formData.website}
+                                                onChange={handleInputChange}
+                                                placeholder="e.g. acmephotography.com"
+                                                className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-colors"
+                                            />
+                                        </div>
+                                    </div>
 
                                     {/* Identity Controls: Opacity & Size */}
-                                    <div className="pt-6 border-t border-slate-100 space-y-6">
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <div className="pt-6 mt-6 space-y-5">
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
                                             <div className="space-y-3">
                                                 <div className="flex justify-between items-center">
-                                                    <label className="text-[11px] font-bold text-slate-700 uppercase tracking-widest">Identity Opacity</label>
-                                                    <span className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded">{brandOpacity}%</span>
+                                                    <label className="text-[10px] font-bold text-slate-600 uppercase tracking-widest">Identity Opacity</label>
+                                                    <span className="text-[10px] font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">{brandOpacity}%</span>
                                                 </div>
-                                                <input
-                                                    type="range"
-                                                    min="10" max="100"
-                                                    value={brandOpacity}
-                                                    onChange={(e) => setBrandOpacity(parseInt(e.target.value))}
-                                                    className="w-full h-1.5 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-blue-600"
-                                                />
+                                                <div className="relative w-full h-[6px] bg-slate-100 rounded-full overflow-hidden">
+                                                    <div className="absolute top-0 left-0 h-full bg-[#2563EB] rounded-full pointer-events-none" style={{ width: `${brandOpacity}%` }}></div>
+                                                    <input
+                                                        type="range"
+                                                        min="10" max="100"
+                                                        value={brandOpacity}
+                                                        onChange={(e) => setBrandOpacity(parseInt(e.target.value))}
+                                                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                                                    />
+                                                </div>
                                             </div>
                                             <div className="space-y-3">
                                                 <div className="flex justify-between items-center">
-                                                    <label className="text-[11px] font-bold text-slate-700 uppercase tracking-widest">Identity Size</label>
-                                                    <span className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded">{brandSize}%</span>
+                                                    <label className="text-[10px] font-bold text-slate-600 uppercase tracking-widest">Identity Size</label>
+                                                    <span className="text-[10px] font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">{brandSize}%</span>
                                                 </div>
-                                                <input
-                                                    type="range"
-                                                    min="50" max="150"
-                                                    value={brandSize}
-                                                    onChange={(e) => setBrandSize(parseInt(e.target.value))}
-                                                    className="w-full h-1.5 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-blue-600"
-                                                />
+                                                <div className="relative w-full h-[6px] bg-slate-100 rounded-full overflow-hidden">
+                                                    <div className="absolute top-0 left-0 h-full bg-[#2563EB] rounded-full pointer-events-none" style={{ width: `${((brandSize-50)/100)*100}%` }}></div>
+                                                    <input
+                                                        type="range"
+                                                        min="50" max="150"
+                                                        value={brandSize}
+                                                        onChange={(e) => setBrandSize(parseInt(e.target.value))}
+                                                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                                                    />
+                                                </div>
                                             </div>
                                         </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Section: Contact & Social */}
-                            <div className="space-y-6">
-                                <div className={cn("text-start", isRTL && "text-right")}>
-                                    <h3 className={cn("text-lg font-bold text-slate-900 flex items-center gap-2", isRTL && "flex-row-reverse")}>
-                                        <div className="w-8 h-8 rounded-lg bg-purple-100 flex items-center justify-center text-purple-600">
-                                            <Smartphone size={18} />
-                                        </div>
-                                        {t('contact_social_section')}
-                                    </h3>
-                                    <p className={cn("text-sm text-slate-500", isRTL ? "mr-10" : "ml-10")}>{t('contact_social_desc')}</p>
-                                </div>
-
-                                <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6">
-                                    <div className={cn("grid grid-cols-1 md:grid-cols-3 gap-6", isRTL && "text-right")}>
-                                        <ModernInput
-                                            label={t('instagram_label')}
-                                            name="instagram"
-                                            value={formData.instagram}
-                                            onChange={handleInputChange}
-                                            placeholder={t('instagram_placeholder')}
-                                            icon={<Instagram size={16} />}
-                                        />
-                                        <ModernInput
-                                            label={t('facebook_label')}
-                                            name="facebook"
-                                            value={formData.facebook}
-                                            onChange={handleInputChange}
-                                            placeholder={t('facebook_placeholder')}
-                                            icon={<Facebook size={16} />}
-                                        />
-                                        <ModernInput
-                                            label={t('youtube_label')}
-                                            name="youtube"
-                                            value={formData.youtube}
-                                            onChange={handleInputChange}
-                                            placeholder={t('youtube_placeholder')}
-                                            icon={<Youtube size={16} />}
-                                        />
                                     </div>
                                 </div>
                             </div>
                         </div>
 
                         {/* Sticky Footer for Buttons */}
-                        <div className={cn("p-5 border-t border-slate-200 bg-white flex items-center justify-end gap-3 z-10 sticky bottom-0 lg:static", isRTL && "flex-row-reverse")}>
+                        <div className={cn("py-4 px-8 bg-white border-t border-slate-100 flex items-center justify-end gap-3 z-10 sticky bottom-0 mt-auto", isRTL && "flex-row-reverse")}>
                             <Button
                                 variant="outline"
                                 onClick={() => setIsAddModalOpen(false)}
-                                className="border-slate-200 text-slate-600 hover:bg-slate-50 h-11 px-6"
+                                className="border border-slate-200 text-slate-600 hover:bg-slate-50 h-10 px-6 rounded-lg font-bold transition-all hover:border-slate-300"
                             >
                                 {t('cancel')}
                             </Button>
                             <Button
                                 onClick={handleSaveBranding}
                                 disabled={!formData.brandName.trim()}
-                                className="bg-[#0F172A] hover:bg-[#1E293B] text-white px-8 h-11 text-sm font-bold shadow-md rounded-xl whitespace-nowrap"
+                                className="bg-[#64748B] hover:bg-slate-600 text-white px-6 h-10 text-sm font-bold shadow-sm rounded-lg whitespace-nowrap transition-all"
                             >
                                 {editingId ? t('save') : t('save_branding_btn')}
                             </Button>
@@ -916,21 +890,21 @@ const BrandingPage: React.FC = () => {
                     </div>
 
                     {/* Right Column: Sticky Preview */}
-                    <div className={cn("w-full lg:w-[480px] bg-white border-l border-slate-200 flex flex-col shadow-[-10px_0_30px_-15px_rgba(0,0,0,0.05)] z-10 h-[500px] lg:h-auto flex-shrink-0", isRTL && "border-l-0 border-r")}>
-                        <div className={cn("p-6 border-b border-slate-100 flex items-center justify-between", isRTL && "flex-row-reverse")}>
-                            <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">{t('live_preview_label')}</h3>
-                            <div className="px-2 py-1 bg-green-50 text-green-700 text-[10px] font-bold uppercase tracking-wide rounded border border-green-100">
+                    <div className={cn("w-full lg:w-[480px] bg-slate-50 border-l border-slate-100 flex flex-col z-10 h-[500px] lg:h-auto flex-shrink-0 relative", isRTL && "border-l-0 border-r")}>
+                        <div className={cn("px-8 py-5 border-b border-slate-100 flex items-center justify-between bg-slate-50 z-10", isRTL && "flex-row-reverse")}>
+                            <h3 className="text-xs font-bold text-slate-900">{t('live_preview_label')}</h3>
+                            <div className="px-2 py-0.5 bg-green-50 text-emerald-600 text-[10px] font-bold uppercase tracking-widest rounded-md border border-green-100">
                                 {t('updated_just_now')}
                             </div>
                         </div>
 
-                        <div className="flex-1 p-6 bg-slate-50 flex flex-col gap-6 overflow-y-auto">
+                        <div className="flex-1 p-6 sm:p-8 flex flex-col gap-6 overflow-y-auto custom-scrollbar">
                             {/* Preview Card */}
-                            <div className="w-full bg-slate-200 rounded-2xl overflow-hidden shadow-lg border border-slate-200 relative group aspect-[4/5] md:aspect-auto md:h-[500px]">
+                            <div className="w-full bg-slate-900 rounded-2xl overflow-hidden shadow-xl border border-slate-200/50 relative group aspect-[4/5] md:aspect-auto md:h-[400px]">
                                 {/* Simulated Image */}
                                 <img
                                     src="https://images.unsplash.com/photo-1519741497674-611481863552?ixlib=rb-1.2.1&auto=format&fit=crop&w=800&q=80"
-                                    className="w-full h-full object-cover"
+                                    className="w-full h-full object-cover mix-blend-normal"
                                     alt="Preview"
                                     onError={(e) => {
                                         (e.target as HTMLImageElement).style.display = 'none';
