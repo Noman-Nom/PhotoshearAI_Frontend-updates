@@ -18,15 +18,16 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { useWorkspace } from '../../contexts/WorkspaceContext';
 import { useTranslation } from '../../contexts/LanguageContext';
+import { useEvents } from '../../contexts/EventsContext';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { cn } from '../../utils/cn';
-import { SHARED_EVENTS } from '../../constants';
 import { formatBytes } from '../../utils/formatters';
 
 export const Sidebar: React.FC = () => {
   const { logout } = useAuth();
   const { activeWorkspace } = useWorkspace();
   const { t, isRTL } = useTranslation();
+  const { events } = useEvents();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -35,14 +36,14 @@ export const Sidebar: React.FC = () => {
   // Calculate Storage Usage for Sidebar
   const storageStats = useMemo(() => {
     if (!activeWorkspace) return { percentage: 0, formatted: '0 Bytes' };
-    const workspaceEvents = SHARED_EVENTS.filter(e => e.workspaceId === activeWorkspace.id);
-    const totalSizeBytes = workspaceEvents.reduce((acc, event) => acc + (event.totalSizeBytes || 0), 0);
+    const workspaceEvents = events.filter(e => e.workspace_id === activeWorkspace.id);
+    const totalSizeBytes = workspaceEvents.reduce((acc, event) => acc + (event.total_size_bytes || 0), 0);
     const limit = 1024 * 1024 * 1024; // 1 GB
     return {
       percentage: Math.min(100, Math.round((totalSizeBytes / limit) * 100)),
       formatted: formatBytes(totalSizeBytes)
     };
-  }, [activeWorkspace]);
+  }, [activeWorkspace, events]);
 
   const NavContent = () => (
     <>
@@ -109,18 +110,20 @@ export const Sidebar: React.FC = () => {
 
           {/* Sidebar Storage Widget */}
           {activeWorkspace && (
-            <div className="px-4 py-3 bg-slate-50/50 rounded-xl border border-slate-100 animate-in fade-in slide-in-from-top-1 duration-500">
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Storage {storageStats.percentage}%</span>
+            <div className="px-4 py-3 bg-slate-50/50 rounded-xl border border-slate-100 animate-in fade-in slide-in-from-top-1 duration-500 mt-4">
+              <div className="flex flex-col text-start mb-2">
+                <div className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">
+                  STORAGE <span className="text-slate-900 ml-1">{storageStats.percentage}%</span>
+                </div>
+                <div className="text-[10px] font-bold text-blue-500 font-mono tracking-tighter uppercase leading-none">
+                  {storageStats.formatted} / 1GB
+                </div>
               </div>
-              <div className="h-1.5 w-full bg-slate-200 rounded-full overflow-hidden mb-2 shadow-inner">
+              <div className="h-1.5 w-full bg-slate-200 rounded-full overflow-hidden shadow-inner">
                 <div
                   className="h-full bg-slate-900 rounded-full transition-all duration-700 ease-out"
                   style={{ width: `${storageStats.percentage}%` }}
                 />
-              </div>
-              <div className="text-[10px] font-bold text-slate-400 font-mono tracking-tighter uppercase">
-                {storageStats.formatted} / 1GB
               </div>
             </div>
           )}
