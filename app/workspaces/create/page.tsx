@@ -1,6 +1,7 @@
 
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowLeft,
   Plus,
@@ -16,7 +17,14 @@ import {
   Users,
   Search,
   UserMinus,
-  UserPlus
+  UserPlus,
+  Globe,
+  Clock,
+  DollarSign,
+  Palette,
+  Image as ImageIcon,
+  Layout,
+  Upload
 } from 'lucide-react';
 import { useWorkspace } from '../../../contexts/WorkspaceContext';
 import { useAuth } from '../../../contexts/AuthContext';
@@ -32,18 +40,41 @@ import { uploadAsset } from '../../../utils/api';
 import { workspaceApi } from '../../../services/workspaceApi';
 
 const THEMES = [
-  { id: 'ocean', name: 'Ocean', color: 'bg-indigo-500' },
-  { id: 'forest', name: 'Forest', color: 'bg-emerald-500' },
-  { id: 'sunset', name: 'Sunset', color: 'bg-orange-600' },
-  { id: 'bloom', name: 'Bloom', color: 'bg-fuchsia-500' },
+  { id: 'ocean', name: 'Ocean', color: 'bg-indigo-500', ring: 'ring-indigo-500', bgSoft: 'bg-indigo-50', text: 'text-indigo-600' },
+  { id: 'forest', name: 'Forest', color: 'bg-emerald-500', ring: 'ring-emerald-500', bgSoft: 'bg-emerald-50', text: 'text-emerald-600' },
+  { id: 'sunset', name: 'Sunset', color: 'bg-orange-600', ring: 'ring-orange-600', bgSoft: 'bg-orange-50', text: 'text-orange-600' },
+  { id: 'bloom', name: 'Bloom', color: 'bg-fuchsia-500', ring: 'ring-fuchsia-500', bgSoft: 'bg-fuchsia-50', text: 'text-fuchsia-600' },
 ];
 
 const ICONS = [
-  { id: 'camera', icon: Camera },
-  { id: 'building', icon: Building },
-  { id: 'heart', icon: Heart },
-  { id: 'star', icon: Star },
+  { id: 'camera', icon: Camera, label: 'Protography' },
+  { id: 'building', icon: Building, label: 'Agency' },
+  { id: 'heart', icon: Heart, label: 'Wedding' },
+  { id: 'star', icon: Star, label: 'Premium' },
 ];
+
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.1
+    }
+  }
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 20 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: {
+      type: "spring",
+      stiffness: 100,
+      damping: 15
+    }
+  }
+};
 
 const CreateWorkspacePage: React.FC = () => {
   const navigate = useNavigate();
@@ -84,7 +115,7 @@ const CreateWorkspacePage: React.FC = () => {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Initialize form and selected members in Edit Mode
+  // Initialize form and selected members in Edit Mode--
   useEffect(() => {
     const loadWorkspaceData = async () => {
       if (isEditMode && workspaceId) {
@@ -310,47 +341,70 @@ const CreateWorkspacePage: React.FC = () => {
   const companyUrlPrefix = user?.companyUrl ? `${user.companyUrl}.fotoshareai.com/` : 'fotoshare.com/';
 
   return (
-    <div className="min-h-screen bg-slate-50 font-sans pb-32 md:pb-20 overflow-x-hidden">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 md:py-10">
+    <motion.div 
+      initial="hidden" 
+      animate="visible" 
+      variants={containerVariants}
+      className="min-h-screen bg-slate-50 font-sans pb-32 md:pb-20 overflow-x-hidden relative"
+    >
+      {/* Background decoration */}
+      <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
+        <div className="absolute top-[-20%] right-[-10%] w-[800px] h-[800px] bg-purple-300/30 rounded-full blur-[120px] mix-blend-multiply opacity-100 animate-pulse" />
+        <div className="absolute bottom-[-20%] left-[-10%] w-[600px] h-[600px] bg-blue-300/30 rounded-full blur-[100px] mix-blend-multiply opacity-100 animate-pulse" style={{ animationDelay: '2s' }} />
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px]" />
+      </div>
 
-        <button
-          onClick={() => navigate('/workspaces')}
-          className="flex items-center text-[10px] md:text-xs font-bold text-slate-400 hover:text-slate-600 transition-colors mb-6 md:mb-8 group"
-        >
-          <ArrowLeft size={14} className={cn(isRTL ? "ml-2" : "mr-2", isRTL ? "group-hover:translate-x-1" : "group-hover:-translate-x-1", "transition-transform")} />
-          {t('back_to_workspaces')}
-        </button>
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 md:py-12 relative z-10">
 
-        <div className="mb-8 md:mb-10 text-start">
-          <h1 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight uppercase">
-            {isEditMode ? t('edit_workspace') : t('create_new_workspace')}
-          </h1>
-          <p className="text-[11px] md:text-sm font-medium text-slate-400 mt-1 uppercase tracking-tight">
-            {t('workspace_config_desc')}
-          </p>
-        </div>
+        <motion.div variants={itemVariants} className="flex flex-col mb-10">
+          <button
+            onClick={() => navigate('/workspaces')}
+            className="flex items-center text-xs font-bold text-slate-500 hover:text-slate-800 transition-colors mb-6 group w-fit"
+          >
+            <div className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center mr-3 group-hover:border-slate-400 group-hover:-translate-x-1 transition-all shadow-sm">
+               <ArrowLeft size={14} />
+            </div>
+            <span className="uppercase tracking-widest font-black">{t('back_to_workspaces')}</span>
+          </button>
+          
+          <div className="flex items-center gap-4">
+            <div className="w-16 h-16 rounded-2xl bg-indigo-600 shadow-xl shadow-indigo-200 flex items-center justify-center text-white">
+              <Building size={32} />
+            </div>
+            <div className="text-start">
+              <h1 className="text-2xl md:text-3xl font-black text-slate-900 tracking-tight">
+                {isEditMode ? t('edit_workspace') : 'Create New Workspace'}
+              </h1>
+              <p className="text-sm font-medium text-slate-500 mt-1">
+                {t('workspace_config_desc')}
+              </p>
+            </div>
+          </div>
+        </motion.div>
 
-        <div className="space-y-4 md:space-y-8">
+        <div className="space-y-8">
+          {/* Basic Info Section */}
           <SectionCard
             title={t('section_basic_info')}
-            subtitle={t('section_basic_info_desc')}
+            subtitle="Public identification details for this studio"
+            icon={<Globe size={20} className="text-blue-500" />}
           >
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               <div className="md:col-span-1">
                 <Input
                   label={t('workspace_name')}
-                  placeholder={t('workspace_placeholder')}
+                  placeholder="E.g., Jenna's Wedding Shoots"
                   value={name}
                   onChange={handleNameChange}
                   error={nameError}
-                  className="text-sm font-bold uppercase"
+                  className="text-sm font-bold h-12"
                 />
               </div>
               <div className="md:col-span-1 text-start">
-                <label className="text-xs font-bold text-slate-700 mb-1.5 block uppercase tracking-wider">{t('workspace_url')}</label>
-                <div className={cn("flex", isRTL && "flex-row-reverse")}>
+                <label className="text-xs font-bold text-slate-700 mb-2 block uppercase tracking-wider">{t('workspace_url')}</label>
+                <div className={cn("flex group focus-within:ring-2 focus-within:ring-indigo-500/20 rounded-xl transition-all", isRTL && "flex-row-reverse")}>
                   <div className={cn(
-                    "flex items-center px-3 md:px-4 border border-slate-200 bg-slate-50 text-slate-400 text-[10px] md:text-sm whitespace-nowrap font-mono",
+                    "flex items-center px-4 border border-slate-200 bg-slate-50/80 text-slate-500 text-xs font-mono font-medium",
                     isRTL ? "border-l-0 rounded-r-xl" : "border-r-0 rounded-l-xl"
                   )}>
                     {companyUrlPrefix}
@@ -359,8 +413,8 @@ const CreateWorkspacePage: React.FC = () => {
                     type="text"
                     dir="ltr"
                     className={cn(
-                      "flex h-11 w-full border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900 transition-all",
-                      isRTL ? "rounded-l-xl text-right" : "rounded-r-xl text-left"
+                      "flex-1 h-12 border border-slate-200 bg-white px-4 text-sm font-bold text-slate-900 focus:outline-none focus:border-slate-400 transition-all placeholder:text-slate-300",
+                      isRTL ? "rounded-l-xl text-right border-r-0" : "rounded-r-xl text-left border-l-0"
                     )}
                     placeholder="slug"
                     value={url}
@@ -369,17 +423,17 @@ const CreateWorkspacePage: React.FC = () => {
                 </div>
               </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 md:gap-6 mt-6">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mt-8">
               <Select
                 label={t('studio_type')}
                 value={studioType}
                 onChange={e => setStudioType(e.target.value)}
                 options={[
                   { label: t('all'), value: 'Wedding Photography' },
-                  { label: 'Commercial', value: 'Commercial' },
-                  { label: 'Portrait', value: 'Portrait' },
+                  { label: 'Commercial Studio', value: 'Commercial' },
+                  { label: 'Portrait Studio', value: 'Portrait' },
                 ]}
-                className="font-bold"
+                className="font-bold h-12"
               />
               <Select
                 label={t('timezone')}
@@ -388,8 +442,9 @@ const CreateWorkspacePage: React.FC = () => {
                 options={[
                   { label: 'PST (UTC-8)', value: 'Pacific Standard Time (PST)' },
                   { label: 'EST (UTC-5)', value: 'Eastern Standard Time (EST)' },
+                  { label: 'CET (UTC+1)', value: 'Central European Time (CET)' },
                 ]}
-                className="font-bold"
+                className="font-bold h-12"
               />
               <Select
                 label={t('currency')}
@@ -397,133 +452,195 @@ const CreateWorkspacePage: React.FC = () => {
                 onChange={e => setCurrency(e.target.value)}
                 options={[
                   { label: 'USD ($)', value: 'USD ($)' },
+                  { label: 'EUR (€)', value: 'EUR (€)' },
+                  { label: 'GBP (£)', value: 'GBP (£)' },
                 ]}
-                className="font-bold"
+                className="font-bold h-12"
               />
             </div>
           </SectionCard>
 
+          {/* Team Members Section */}
           <SectionCard
             title={t('section_team_members')}
-            subtitle={t('section_team_members_desc')}
+            subtitle="Manage organization staff access for this studio"
+            icon={<Users size={20} className="text-purple-500" />}
             action={
-              <button
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
                 onClick={() => setIsMemberModalOpen(true)}
-                className="bg-[#0F172A] hover:bg-[#1E293B] text-white text-[9px] md:text-[10px] h-8 md:h-9 rounded-lg px-3 md:px-4 font-black uppercase tracking-widest transition-all whitespace-nowrap flex items-center gap-2"
+                className="bg-slate-900 hover:bg-slate-800 text-white text-[10px] h-9 rounded-lg px-4 font-black uppercase tracking-widest transition-all shadow-lg shadow-slate-900/10 flex items-center gap-2"
               >
                 <Plus size={14} strokeWidth={3} />
                 {t('add_member')}
-              </button>
+              </motion.button>
             }
           >
-            <div className="space-y-2 mt-4">
+            <div className="space-y-3 mt-2">
+              <AnimatePresence>
               {selectedMembersList.map(member => (
-                <div key={member.id} className="flex items-center justify-between p-3 md:p-4 bg-slate-50 border border-slate-100 rounded-xl group transition-all hover:bg-white hover:shadow-sm">
-                  <div className="flex items-center gap-3">
-                    <div className={cn("w-9 h-9 md:w-10 md:h-10 rounded-xl flex items-center justify-center text-xs font-black shadow-sm flex-shrink-0", member.avatarColor || 'bg-slate-100 text-slate-500')}>
+                <motion.div 
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  key={member.id} 
+                  className="flex items-center justify-between p-4 bg-white border border-slate-100 rounded-2xl group transition-all hover:border-slate-200 hover:shadow-md"
+                >
+                  <div className="flex items-center gap-4">
+                    <div className={cn("w-12 h-12 rounded-2xl flex items-center justify-center text-sm font-black shadow-sm flex-shrink-0 border-2 border-white ring-1 ring-slate-100", member.avatarColor || 'bg-slate-100 text-slate-500')}>
                       {member.initials}
                     </div>
                     <div className="flex flex-col text-start">
-                      <div className="text-xs md:text-sm font-bold text-slate-900 leading-tight uppercase tracking-tight">{member.firstName} {member.lastName}</div>
-                      <div className="text-[9px] md:text-[10px] font-medium text-slate-400 uppercase tracking-wider">{member.role}</div>
+                      <div className="text-sm font-bold text-slate-900 leading-tight uppercase tracking-tight mb-1">{member.firstName} {member.lastName}</div>
+                      <div className="flex items-center gap-2">
+                         <span className="text-[10px] font-bold text-slate-400 bg-slate-50 px-2 py-0.5 rounded border border-slate-100 uppercase tracking-wider">{member.role}</span>
+                         <span className="text-[10px] text-slate-400 font-medium">{member.email}</span>
+                      </div>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
                     {member.role === 'Owner' || member.isOwner || member.role === 'SuperAdmin / Owner' ? (
-                      <span className="px-2 py-0.5 md:px-3 md:py-1 bg-slate-900 text-white text-[8px] md:text-[9px] font-black rounded-lg uppercase tracking-wider">Owner</span>
+                      <span className="px-3 py-1 bg-slate-900 text-white text-[9px] font-black rounded-lg uppercase tracking-widest flex items-center gap-1">
+                        <User size={10} strokeWidth={3} /> Owner
+                      </span>
                     ) : (
-                      <button
+                      <motion.button
+                        whileHover={{ scale: 1.1, backgroundColor: '#FEF2F2', color: '#EF4444' }}
+                        whileTap={{ scale: 0.9 }}
                         onClick={() => toggleMemberSelection(member.id)}
-                        className="p-2 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all opacity-0 group-hover:opacity-100"
+                        className="p-2 text-slate-300 rounded-xl transition-all"
                         title="Remove member"
                       >
-                        <UserMinus size={16} />
-                      </button>
+                        <UserMinus size={18} />
+                      </motion.button>
                     )}
                   </div>
-                </div>
+                </motion.div>
               ))}
+              </AnimatePresence>
+              
               {selectedMembersList.length === 0 && (
-                <div className="py-10 text-center text-slate-300 border-2 border-dashed border-slate-100 rounded-2xl">
-                  <Users className="mx-auto mb-2 opacity-20" size={32} />
-                  <p className="text-[10px] font-black uppercase tracking-widest">No team members assigned</p>
+                <div className="py-12 text-center text-slate-300 border-2 border-dashed border-slate-200 rounded-2xl bg-slate-50/50">
+                  <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-4 text-slate-300">
+                     <Users size={32} />
+                  </div>
+                  <p className="text-xs font-black uppercase tracking-widest text-slate-400">No team members assigned</p>
+                  <p className="text-[10px] text-slate-400 font-medium mt-1">Click the button above to add members</p>
                 </div>
               )}
             </div>
           </SectionCard>
 
-          <SectionCard title={t('section_visual_branding')}>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12">
+          {/* Visual Branding Section */}
+          <SectionCard 
+            title={t('section_visual_branding')}
+            subtitle="Customize the look and feel of your studio interface"
+            icon={<Palette size={20} className="text-pink-500" />}
+          >
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-10 md:gap-16">
               <div className="text-start">
-                <label className="text-[10px] font-black text-slate-900 uppercase tracking-widest mb-4 block">{t('color_theme')}</label>
-                <div className="flex flex-wrap gap-4">
+                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-4 block flex items-center gap-2">
+                   Color Theme
+                   <div className="h-px bg-slate-100 flex-1"></div>
+                </label>
+                <div className="flex flex-wrap gap-5">
                   {THEMES.map(theme => (
-                    <div key={theme.id} className="flex flex-col items-center gap-1.5">
-                      <button
+                    <div key={theme.id} className="flex flex-col items-center gap-2">
+                      <motion.button
+                        whileHover={{ scale: 1.1 }}
+                        whileTap={{ scale: 0.95 }}
                         onClick={() => setActiveTheme(theme.id)}
                         className={cn(
-                          "w-10 h-10 md:w-12 md:h-12 rounded-xl transition-all relative overflow-hidden group shadow-sm",
+                          "w-14 h-14 rounded-2xl transition-all relative overflow-hidden group shadow-lg",
                           theme.color,
-                          activeTheme === theme.id ? "ring-2 ring-offset-2 ring-slate-900" : "hover:scale-105"
+                          activeTheme === theme.id ? `ring-4 ring-offset-2 ${theme.ring} ring-offset-white` : "opacity-80 hover:opacity-100 hover:shadow-xl"
                         )}
                       >
-                        {activeTheme === theme.id && <div className="absolute inset-0 flex items-center justify-center bg-black/10"><Check size={18} className="text-white stroke-[3px]" /></div>}
-                      </button>
-                      <span className="text-[9px] font-bold text-slate-400 uppercase">{theme.name}</span>
+                        {activeTheme === theme.id && (
+                          <motion.div 
+                            initial={{ scale: 0 }} 
+                            animate={{ scale: 1 }}
+                            className="absolute inset-0 flex items-center justify-center bg-black/20"
+                          >
+                            <Check size={24} className="text-white stroke-[3px]" />
+                          </motion.div>
+                        )}
+                      </motion.button>
+                      <span className={cn("text-[10px] font-black uppercase tracking-wide", activeTheme === theme.id ? "text-slate-900" : "text-slate-400")}>{theme.name}</span>
                     </div>
                   ))}
                 </div>
               </div>
               <div className="text-start">
-                <label className="text-[10px] font-black text-slate-900 uppercase tracking-widest mb-4 block">{t('icon_set')}</label>
-                <div className="flex flex-wrap gap-3">
+                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-4 block flex items-center gap-2">
+                   Icon Set
+                   <div className="h-px bg-slate-100 flex-1"></div>
+                </label>
+                <div className="flex flex-wrap gap-4">
                   {ICONS.map(item => {
                     const Icon = item.icon;
                     const isActive = activeIcon === item.id;
                     return (
-                      <button
+                      <motion.button
                         key={item.id}
+                        whileHover={{ scale: 1.05 }}
+                        whileTap={{ scale: 0.95 }}
                         onClick={() => setActiveIcon(item.id)}
                         className={cn(
-                          "w-10 h-10 md:w-12 md:h-12 rounded-xl flex items-center justify-center transition-all border-2",
-                          isActive ? "bg-white border-slate-900 text-slate-900 shadow-md scale-105" : "bg-slate-50 border-transparent text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+                          "w-14 h-14 rounded-2xl flex items-center justify-center transition-all border-2",
+                          isActive ? "bg-white border-slate-900 text-slate-900 shadow-lg shadow-slate-200 scale-105" : "bg-white border-slate-100 text-slate-400 hover:text-slate-600 hover:border-slate-300"
                         )}
                       >
-                        <Icon size={18} />
-                      </button>
+                        <Icon size={24} strokeWidth={isActive ? 2.5 : 2} />
+                      </motion.button>
                     );
                   })}
                 </div>
               </div>
             </div>
 
-            <div className="mt-8 md:mt-10 text-start">
-              <label className="text-[10px] font-black text-slate-900 uppercase tracking-widest mb-4 block">{t('studio_logo')}</label>
+            <div className="mt-10 text-start">
+              <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-4 block flex items-center gap-2">
+                   Studio Logo
+                   <div className="h-px bg-slate-100 flex-1"></div>
+              </label>
               <div
                 onClick={() => fileInputRef.current?.click()}
-                className="border-2 border-dashed border-slate-200 rounded-2xl p-8 md:p-12 flex flex-col items-center justify-center text-center bg-white hover:bg-slate-50 hover:border-slate-300 transition-all cursor-pointer group shadow-sm"
+                className="relative overflow-hidden border-2 border-dashed border-slate-200 rounded-3xl p-10 flex flex-col items-center justify-center text-center bg-slate-50/50 hover:bg-indigo-50/30 hover:border-indigo-200 transition-all cursor-pointer group"
               >
                 <input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={handleLogoUpload} />
                 {logoPreview ? (
-                  <div className="relative w-32 h-20 md:w-40 md:h-24">
-                    <img src={logoPreview} className="w-full h-full object-contain" alt="Preview" />
-                    <button onClick={(e) => { e.stopPropagation(); setLogoPreview(null); }} className="absolute -top-2 -right-2 bg-red-50 text-white rounded-full p-1.5 shadow-lg"><X size={12} strokeWidth={3} /></button>
+                  <div className="relative p-2">
+                    <div className="w-48 h-32 relative flex items-center justify-center">
+                      <img src={logoPreview} className="max-w-full max-h-full object-contain filter drop-shadow-lg" alt="Preview" />
+                    </div>
+                    <motion.button 
+                      initial={{ opacity: 0, scale: 0.8 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      onClick={(e) => { e.stopPropagation(); setLogoPreview(null); }} 
+                      className="absolute -top-4 -right-4 bg-white text-red-500 border border-red-100 rounded-full p-2 shadow-lg hover:bg-red-50"
+                    >
+                      <X size={16} strokeWidth={3} />
+                    </motion.button>
                   </div>
                 ) : (
-                  <>
-                    <div className="w-10 h-10 md:w-12 md:h-12 bg-slate-50 rounded-xl shadow-inner border border-slate-100 flex items-center justify-center text-slate-400 group-hover:text-blue-500 mb-3 transition-all"><Cloud size={20} /></div>
-                    <p className="text-xs md:text-sm font-bold text-slate-700">{t('logo_upload_desc').split(' or ')[0]} {t('or')} <span className="text-blue-600">{t('logo_upload_desc').split(' or ')[1]}</span></p>
-                    <p className="text-[9px] text-slate-400 mt-1 uppercase font-black tracking-widest">{t('logo_upload_meta')}</p>
-                  </>
+                  <div className="flex flex-col items-center">
+                    <div className="w-16 h-16 bg-white rounded-2xl shadow-sm border border-slate-100 flex items-center justify-center text-slate-300 group-hover:text-indigo-500 group-hover:border-indigo-100 group-hover:shadow-indigo-100 group-hover:scale-110 transition-all mb-4">
+                      <Upload size={28} />
+                    </div>
+                    <p className="text-sm font-bold text-slate-700">{t('logo_upload_desc').split(' or ')[0]} {t('or')} <span className="text-indigo-600 underline decoration-2 underline-offset-2">{t('logo_upload_desc').split(' or ')[1]}</span></p>
+                    <p className="text-[10px] text-slate-400 mt-2 uppercase font-black tracking-widest bg-slate-100 px-3 py-1 rounded-full">{t('logo_upload_meta')}</p>
+                  </div>
                 )}
               </div>
             </div>
           </SectionCard>
 
-          <div className="mt-12 pt-8 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <button
+          <motion.div variants={itemVariants} className="mt-12 pt-8 border-t border-slate-200/60 flex flex-col sm:flex-row items-center justify-between gap-4">
+             <button
               onClick={() => navigate('/workspaces')}
-              className="text-[11px] font-black uppercase tracking-widest text-slate-400 hover:text-slate-600 px-6 h-11 transition-colors"
+              className="text-[11px] font-black uppercase tracking-widest text-slate-400 hover:text-slate-700 px-6 h-11 transition-colors hover:bg-slate-100 rounded-xl"
             >
               {t('cancel')}
             </button>
@@ -531,89 +648,100 @@ const CreateWorkspacePage: React.FC = () => {
               <Button
                 onClick={handleSave}
                 disabled={isUploadingLogo}
-                className="bg-[#0F172A] hover:bg-[#1E293B] text-white h-12 rounded-xl shadow-lg shadow-slate-200 font-black text-[10px] uppercase tracking-widest px-10 active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                className="bg-slate-900 hover:bg-slate-800 text-white h-14 rounded-xl shadow-xl shadow-slate-900/20 font-black text-[11px] uppercase tracking-widest px-10 active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed hover:-translate-y-1"
               >
-                {isUploadingLogo ? 'Uploading Logo...' : (isEditMode ? t('update_studio') : t('create_studio'))}
+                {isUploadingLogo ? (
+                   <span className="flex items-center gap-2"><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> Uploading Logo...</span>
+                ) : (
+                   <span className="flex items-center gap-2">{isEditMode ? t('update_studio') : t('create_studio')} <ArrowLeft className="rotate-180" size={14} strokeWidth={3} /></span>
+                )}
               </Button>
             </div>
-          </div>
+          </motion.div>
         </div>
 
         {/* Member Selection Modal */}
         <Modal
           isOpen={isMemberModalOpen}
           onClose={() => setIsMemberModalOpen(false)}
-          title="Organization Pool"
+          title="Add Team Members"
           className="max-w-2xl w-full"
           contentClassName="p-0 overflow-hidden"
         >
-          <div className="bg-white flex flex-col h-[60vh]">
+          <div className="bg-white flex flex-col h-[600px] text-start">
             <div className="p-6 border-b border-slate-100 bg-slate-50/50">
               <div className="relative group">
-                <Search className="absolute start-3.5 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-slate-900 transition-colors" size={18} />
+                <Search className="absolute start-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-slate-900 transition-colors" size={18} />
                 <input
                   type="text"
-                  placeholder="Search global members..."
+                  placeholder="Search by name or email..."
                   value={memberSearch}
                   onChange={e => setMemberSearch(e.target.value)}
-                  className="w-full ps-11 pe-4 py-3.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold focus:border-slate-900 focus:ring-4 focus:ring-slate-900/5 transition-all outline-none text-start shadow-sm"
+                  className="w-full ps-12 pe-4 py-4 bg-white border border-slate-200 rounded-xl text-sm font-bold focus:border-slate-900 focus:ring-4 focus:ring-slate-900/5 transition-all outline-none text-start shadow-sm"
                 />
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 space-y-2 custom-scrollbar">
+            <div className="flex-1 overflow-y-auto p-2 custom-scrollbar">
               {filteredPool.length === 0 ? (
-                <div className="py-20 text-center text-slate-400 opacity-60">
-                  <Users size={48} className="mx-auto mb-2" />
-                  <p className="text-[11px] font-black uppercase tracking-widest">No members match your search</p>
+                <div className="h-full flex flex-col items-center justify-center text-slate-400 opacity-60">
+                  <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mb-4">
+                     <Search size={24} />
+                  </div>
+                  <p className="text-[11px] font-black uppercase tracking-widest">No members found</p>
                 </div>
               ) : filteredPool.map(member => {
                 const isSelected = selectedMemberIds.has(member.id);
                 const isOwnerMember = member.role === 'Owner' || member.isOwner || member.role === 'SuperAdmin / Owner' || member.email === user?.email;
 
                 return (
-                  <div
+                  <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
                     key={member.id}
                     onClick={() => toggleMemberSelection(member.id)}
                     className={cn(
-                      "flex items-center justify-between p-4 rounded-2xl border cursor-pointer transition-all",
-                      isSelected ? "bg-blue-50/30 border-blue-100" : "bg-white border-slate-50 hover:border-slate-200"
+                      "flex items-center justify-between p-4 m-2 rounded-2xl border cursor-pointer transition-all",
+                      isSelected ? "bg-indigo-50/50 border-indigo-200" : "bg-white border-transparent hover:bg-slate-50"
                     )}
                   >
                     <div className="flex items-center gap-4 text-start">
-                      <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center text-[11px] font-black shadow-sm", member.avatarColor || 'bg-slate-100 text-slate-500')}>
+                      <div className={cn("w-12 h-12 rounded-2xl flex items-center justify-center text-xs font-black shadow-sm border border-slate-100", member.avatarColor || 'bg-slate-100 text-slate-500')}>
                         {member.initials}
                       </div>
                       <div className="min-w-0">
-                        <h4 className="text-sm font-bold text-slate-900 truncate uppercase tracking-tight">{member.firstName} {member.lastName}</h4>
-                        <p className="text-[10px] text-slate-400 font-medium truncate uppercase tracking-widest">{member.role}</p>
+                        <h4 className={cn("text-sm font-bold truncate uppercase tracking-tight mb-0.5", isSelected ? "text-indigo-900" : "text-slate-900")}>{member.firstName} {member.lastName}</h4>
+                        <div className="flex items-center gap-2">
+                           <span className={cn("text-[9px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded", isSelected ? "bg-indigo-100 text-indigo-700" : "bg-slate-100 text-slate-500")}>{member.role}</span>
+                           <span className="text-[10px] text-slate-400 font-medium truncate">{member.email}</span>
+                        </div>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2">
                       {isOwnerMember ? (
-                        <div className="px-3 py-1 bg-slate-900 text-white text-[8px] font-black uppercase rounded-lg border border-slate-900 tracking-widest">
-                          Owner
+                        <div className="px-3 py-1.5 bg-slate-100 text-slate-500 text-[10px] font-black uppercase rounded-lg tracking-widest flex items-center gap-1">
+                          <User size={12} /> Owner
                         </div>
                       ) : isSelected ? (
-                        <div className="px-3 py-1 bg-emerald-50 text-emerald-600 text-[8px] font-black uppercase rounded-lg border border-emerald-100 tracking-widest flex items-center gap-1">
-                          <Check size={10} strokeWidth={4} /> Selected
-                        </div>
+                        <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} className="w-8 h-8 bg-indigo-600 text-white rounded-full flex items-center justify-center shadow-lg shadow-indigo-200">
+                          <Check size={14} strokeWidth={4} />
+                        </motion.div>
                       ) : (
-                        <div className="px-3 py-1 bg-white text-slate-400 text-[8px] font-black uppercase rounded-lg border border-slate-200 tracking-widest hover:border-slate-900 hover:text-slate-900 transition-colors">
-                          Add
+                        <div className="w-8 h-8 bg-white border border-slate-200 text-slate-300 rounded-full flex items-center justify-center group-hover:border-slate-300">
+                          <Plus size={14} strokeWidth={3} />
                         </div>
                       )}
                     </div>
-                  </div>
+                  </motion.div>
                 );
               })}
             </div>
 
-            <div className="p-6 border-t border-slate-100 bg-slate-50/30 flex justify-end">
+            <div className="p-6 border-t border-slate-100 bg-white flex justify-end shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] z-10">
               <Button
                 onClick={() => setIsMemberModalOpen(false)}
-                className="bg-[#0F172A] px-10 h-11 text-[11px] font-black uppercase tracking-[0.2em] rounded-xl shadow-lg"
+                className="bg-slate-900 hover:bg-slate-800 px-10 h-12 text-[11px] font-black uppercase tracking-[0.2em] rounded-xl shadow-xl shadow-slate-200"
               >
                 Done
               </Button>
@@ -621,40 +749,30 @@ const CreateWorkspacePage: React.FC = () => {
           </div>
         </Modal>
       </div>
-    </div>
+    </motion.div>
   );
 };
 
-const SectionCard = ({ title, subtitle, action, children }: any) => (
-  <Card className="p-5 md:p-8 border-none shadow-sm rounded-2xl md:rounded-3xl bg-white">
-    <div className="flex items-start justify-between mb-6 md:mb-8">
-      <div className="text-start">
-        <h2 className="text-base md:text-lg font-black text-slate-900 uppercase tracking-tight">{title}</h2>
-        {subtitle && <p className="text-[10px] md:text-xs font-medium text-slate-400 mt-0.5 uppercase tracking-tight">{subtitle}</p>}
+const SectionCard = ({ title, subtitle, action, icon, children }: any) => (
+  <motion.div variants={itemVariants}>
+    <Card className="p-6 md:p-10 border-none shadow-xl shadow-slate-200/50 rounded-[2rem] bg-white overflow-visible">
+      <div className="flex items-start justify-between mb-8 md:mb-10 pb-6 border-b border-slate-50">
+        <div className="flex items-start gap-4 text-start">
+          {icon && (
+             <div className="w-12 h-12 rounded-2xl bg-slate-50 flex items-center justify-center text-slate-900 mt-1 shadow-inner border border-slate-100">
+                {icon}
+             </div>
+          )}
+          <div>
+            <h2 className="text-lg md:text-xl font-black text-slate-900 uppercase tracking-tight">{title}</h2>
+            {subtitle && <p className="text-xs font-bold text-slate-400 mt-1 uppercase tracking-wide opacity-70">{subtitle}</p>}
+          </div>
+        </div>
+        {action}
       </div>
-      {action}
-    </div>
-    {children}
-  </Card>
+      {children}
+    </Card>
+  </motion.div>
 );
-
-const CheckboxItem = ({ label, checked, onChange }: { label: string, checked: boolean, onChange: () => void }) => {
-  return (
-    <div className="flex items-center gap-3 cursor-pointer group p-3 bg-white border border-slate-100 rounded-xl hover:border-slate-200 transition-all text-start" onClick={onChange}>
-      <div className={cn(
-        "w-5 h-5 rounded-md border-2 transition-all flex items-center justify-center",
-        checked ? "bg-slate-900 border-slate-900" : "bg-white border-slate-200 group-hover:border-slate-400"
-      )}>
-        {checked && <Check size={12} className="text-white" strokeWidth={4} />}
-      </div>
-      <span className={cn(
-        "text-[10px] md:text-xs font-black transition-colors uppercase tracking-tight",
-        checked ? "text-slate-900" : "text-slate-400 group-hover:text-slate-600"
-      )}>
-        {label}
-      </span>
-    </div>
-  );
-};
 
 export default CreateWorkspacePage;

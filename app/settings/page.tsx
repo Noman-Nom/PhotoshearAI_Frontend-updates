@@ -1,5 +1,6 @@
 
 import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { Sidebar } from '../../components/shared/Sidebar';
 import {
   User,
@@ -543,9 +544,18 @@ const SettingsPage: React.FC = () => {
   ], [t]);
 
   return (
-    <div className="flex h-screen bg-slate-50 font-sans overflow-hidden flex-col">
+    <div className="flex h-screen bg-slate-50 font-sans overflow-hidden flex-col relative">
+      {/* Ambient Background with Horizontal & Vertical Grid Lines */}
+      <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px]" />
+        
+        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-400/20 rounded-full blur-[120px] mix-blend-multiply animate-pulse" />
+        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-purple-400/20 rounded-full blur-[120px] mix-blend-multiply animate-pulse" style={{ animationDelay: '2s' }} />
+      </div>
+
       {isHubLayout && (
-        <header className="bg-white border-b border-slate-100 shadow-sm sticky top-0 z-50 w-full flex-shrink-0">
+        <header className="bg-white/60 backdrop-blur-xl border-b border-slate-200/60 shadow-sm sticky top-0 z-50 w-full flex-shrink-0">
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-400 via-indigo-500 to-purple-500"></div>
           <div className="w-full px-4 md:px-12 h-16 md:h-20 flex items-center justify-between">
             <div className="flex items-center gap-2 md:gap-3 cursor-pointer" onClick={() => navigate('/workspaces')}>
               <div className="bg-[#0F172A] p-1.5 md:p-2 rounded-lg md:rounded-xl shadow-lg shadow-slate-200">
@@ -623,14 +633,17 @@ const SettingsPage: React.FC = () => {
       <div className="flex-1 flex overflow-hidden">
         {!isHubLayout && <Sidebar />}
 
-        <div className="flex-1 flex flex-col h-full overflow-hidden pb-16 md:pb-0">
+        <div className="flex-1 flex flex-col h-full overflow-hidden pb-16 md:pb-0 z-10">
           {!isHubLayout && (
-            <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-4 md:px-8 flex-shrink-0 z-20">
+            <header className="h-16 bg-white/60 backdrop-blur-xl border-b border-slate-200/60 flex items-center justify-between px-4 md:px-8 flex-shrink-0 z-20">
+              {/* Gradient top line */}
+              <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-400 via-indigo-500 to-purple-500"></div>
+              
               <div className="min-w-0 text-start">
-                <h1 className="text-lg md:text-xl font-bold text-slate-900 truncate">
+                <h1 className="text-lg md:text-xl font-black text-transparent bg-clip-text bg-gradient-to-r from-slate-900 to-slate-700 uppercase tracking-tight truncate pb-1">
                   {t('settings')}
                 </h1>
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest hidden md:block mt-0.5">
+                <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest hidden md:block">
                   {t('active_studio')}: <span className="text-slate-700">{activeWorkspace?.name || 'Platform Hub'}</span>
                 </p>
               </div>
@@ -655,34 +668,53 @@ const SettingsPage: React.FC = () => {
 
           <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
             <nav className={cn(
-              "bg-white border-r border-slate-100 p-4 md:p-8 space-y-2 overflow-x-auto no-scrollbar md:overflow-y-auto flex-shrink-0",
+              "bg-white/40 backdrop-blur-md border-r border-slate-200/60 p-4 md:p-8 space-y-2 overflow-x-auto no-scrollbar md:overflow-y-auto flex-shrink-0 z-10",
               isHubLayout ? "w-full md:w-80" : "w-full md:w-72"
             )}>
               <div className="mb-6 px-4 hidden md:block text-start">
-                <h2 className="text-xs font-black text-slate-400 uppercase tracking-widest">Configuration</h2>
-                <p className="text-[9px] text-slate-300 font-bold uppercase mt-1">Identity & Security</p>
+                <h2 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Configuration</h2>
+                <p className="text-[9px] text-slate-400 font-bold uppercase mt-1 tracking-[0.2em]">Identity & Security</p>
               </div>
-              <div className="flex md:flex-col gap-1.5">
+              <div className="flex md:flex-col gap-1.5 relative">
                 {menuItems.map((item) => (
                   <button
                     key={item.id}
                     onClick={() => setActiveTab(item.id as SettingsTab)}
                     className={cn(
-                      "flex-1 md:flex-none flex items-center gap-3 px-4 py-3.5 rounded-2xl transition-all whitespace-nowrap",
+                      "flex-1 md:flex-none flex items-center gap-4 px-5 py-4 rounded-2xl transition-colors whitespace-nowrap relative z-10",
                       activeTab === item.id
-                        ? "bg-[#0F172A] text-white shadow-xl shadow-slate-900/10"
-                        : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+                        ? "text-slate-900"
+                        : "text-slate-500 hover:text-slate-700"
                     )}
                   >
-                    <div className={cn("p-1.5 rounded-lg", activeTab === item.id ? "bg-white/10" : "bg-slate-50")}>{item.icon}</div>
-                    <span className="text-[11px] font-black uppercase tracking-widest">{item.label}</span>
+                    {activeTab === item.id && (
+                      <motion.div
+                        layoutId="activeSettingsTab"
+                        className="absolute inset-0 bg-white rounded-2xl shadow-sm border border-slate-100"
+                        transition={{ type: "spring", stiffness: 400, damping: 30 }}
+                      />
+                    )}
+                    <span className="relative z-20 flex items-center gap-3">
+                      <div className={cn("p-1.5 rounded-lg transition-colors", activeTab === item.id ? "bg-slate-100 text-slate-900" : "bg-transparent")}>
+                        {item.icon}
+                      </div>
+                      <span className="text-[11px] font-black uppercase tracking-widest">{item.label}</span>
+                    </span>
                   </button>
                 ))}
               </div>
             </nav>
 
-            <main className="flex-1 overflow-y-auto p-4 md:p-12 bg-slate-50/50 custom-scrollbar">
+            <main className="flex-1 overflow-y-auto p-4 md:p-12 bg-transparent custom-scrollbar z-10">
               <div className="max-w-4xl mx-auto">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={activeTab}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    transition={{ duration: 0.2 }}
+                  >
 
                 {activeTab === 'profile' && (
                   <ProfileTab
@@ -731,6 +763,8 @@ const SettingsPage: React.FC = () => {
                     isBillingLoading={isBillingLoading}
                   />
                 )}
+                  </motion.div>
+                </AnimatePresence>
               </div>
             </main>
           </div>
@@ -744,17 +778,17 @@ const SettingsPage: React.FC = () => {
         isOpen={isAddCardModalOpen}
         onClose={() => setIsAddCardModalOpen(false)}
         title="Secure Payment Method"
-        className="max-w-2xl w-full"
+        className="max-w-2xl w-full !bg-white/40 !backdrop-blur-2xl !border-white/20 !shadow-2xl"
         contentClassName="p-0 overflow-hidden"
       >
-        <div className="bg-white flex flex-col max-h-[85vh]">
+        <div className="bg-white/50 backdrop-blur-xl flex flex-col max-h-[85vh]">
           <div className="p-8 space-y-10 overflow-y-auto custom-scrollbar">
             {/* Visual Card Preview */}
             <div className="w-full h-48 rounded-3xl bg-slate-900 p-8 text-white relative overflow-hidden shadow-2xl transition-all animate-in zoom-in-95 duration-500">
               <div className="relative z-10 flex flex-col h-full justify-between">
                 <div className="flex justify-between items-start">
-                  <div className="w-12 h-10 bg-white/10 rounded-lg border border-white/20 flex items-center justify-center">
-                    <Zap className="text-white/40" size={20} />
+                  <div className="w-12 h-10 bg-white/10 backdrop-blur-md rounded-lg border border-white/20 flex items-center justify-center">
+                    <Zap className="text-white/60" size={20} />
                   </div>
                   <CreditCard className="text-white/20" size={32} />
                 </div>
@@ -775,14 +809,14 @@ const SettingsPage: React.FC = () => {
                 </div>
               </div>
               {/* Decorative Shapes */}
-              <div className="absolute -bottom-10 -right-10 w-40 h-40 bg-blue-500/20 rounded-full blur-3xl"></div>
-              <div className="absolute top-0 left-0 w-24 h-24 bg-white/5 rounded-full blur-2xl -mt-12 -ml-12"></div>
+              <div className="absolute -bottom-10 -right-10 w-40 h-40 bg-blue-500/30 rounded-full blur-3xl"></div>
+              <div className="absolute top-0 left-0 w-24 h-24 bg-white/10 rounded-full blur-2xl -mt-12 -ml-12"></div>
             </div>
 
             {/* Secure Form */}
             <div className="space-y-6">
               <div className="text-start">
-                <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest mb-6">Payment Instrument</h3>
+                <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest mb-6">Payment Instrument</h3>
                 <div className="grid grid-cols-1 gap-6">
                   <Input
                     label="Cardholder Name*"
@@ -790,7 +824,7 @@ const SettingsPage: React.FC = () => {
                     value={cardForm.name}
                     onChange={e => setCardForm({ ...cardForm, name: e.target.value.toUpperCase() })}
                     error={cardErrors.name}
-                    className="font-bold rounded-xl h-12 uppercase"
+                    className="font-bold rounded-xl h-12 uppercase bg-white/60 border-white/20 focus:bg-white"
                   />
                   <Input
                     label="Card Number*"
@@ -799,7 +833,7 @@ const SettingsPage: React.FC = () => {
                     onChange={e => setCardForm({ ...cardForm, number: formatCardNumber(e.target.value) })}
                     maxLength={19}
                     error={cardErrors.number}
-                    className="font-mono font-bold rounded-xl h-12"
+                    className="font-mono font-bold rounded-xl h-12 bg-white/60 border-white/20 focus:bg-white"
                   />
                   <div className="grid grid-cols-2 gap-6">
                     <Input
@@ -809,7 +843,7 @@ const SettingsPage: React.FC = () => {
                       onChange={e => setCardForm({ ...cardForm, expiry: formatExpiry(e.target.value) })}
                       maxLength={5}
                       error={cardErrors.expiry}
-                      className="font-bold rounded-xl h-12"
+                      className="font-bold rounded-xl h-12 bg-white/60 border-white/20 focus:bg-white"
                     />
                     <Input
                       label="CVV*"
@@ -819,16 +853,16 @@ const SettingsPage: React.FC = () => {
                       onChange={e => setCardForm({ ...cardForm, cvv: e.target.value.replace(/\D/g, '') })}
                       maxLength={4}
                       error={cardErrors.cvv}
-                      className="font-bold rounded-xl h-12"
+                      className="font-bold rounded-xl h-12 bg-white/60 border-white/20 focus:bg-white"
                     />
                   </div>
                 </div>
               </div>
 
-              <div className="h-px bg-slate-100" />
+              <div className="h-px bg-white/20" />
 
               <div className="text-start">
-                <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest mb-6">Billing Jurisdiction</h3>
+                <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest mb-6">Billing Jurisdiction</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="md:col-span-2">
                     <Input
@@ -837,7 +871,7 @@ const SettingsPage: React.FC = () => {
                       value={cardForm.street}
                       onChange={e => setCardForm({ ...cardForm, street: e.target.value })}
                       error={cardErrors.street}
-                      className="font-bold rounded-xl h-12"
+                      className="font-bold rounded-xl h-12 bg-white/60 border-white/20 focus:bg-white"
                     />
                   </div>
                   <Input
@@ -845,7 +879,7 @@ const SettingsPage: React.FC = () => {
                     placeholder="City"
                     value={cardForm.city}
                     onChange={e => setCardForm({ ...cardForm, city: e.target.value })}
-                    className="font-bold rounded-xl h-12"
+                    className="font-bold rounded-xl h-12 bg-white/60 border-white/20 focus:bg-white"
                   />
                   <Input
                     label="Zip / Postal Code*"
@@ -853,7 +887,7 @@ const SettingsPage: React.FC = () => {
                     value={cardForm.zip}
                     onChange={e => setCardForm({ ...cardForm, zip: e.target.value })}
                     error={cardErrors.zip}
-                    className="font-bold rounded-xl h-12"
+                    className="font-bold rounded-xl h-12 bg-white/60 border-white/20 focus:bg-white"
                   />
                   <div className="md:col-span-2">
                     <Select
@@ -861,7 +895,7 @@ const SettingsPage: React.FC = () => {
                       value={cardForm.country}
                       onChange={e => setCardForm({ ...cardForm, country: e.target.value })}
                       options={COUNTRIES.map(c => ({ label: c.name, value: c.code }))}
-                      className="font-bold rounded-xl h-12"
+                      className="font-bold rounded-xl h-12 bg-white/60 border-white/20 focus:bg-white"
                     />
                   </div>
                 </div>
@@ -870,22 +904,22 @@ const SettingsPage: React.FC = () => {
           </div>
 
           {/* Footer */}
-          <div className="p-6 border-t border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-2 opacity-50">
-              <ShieldCheck size={16} className="text-emerald-600" />
-              <span className="text-[10px] font-black uppercase text-slate-400 tracking-widest">PCI-DSS Compliant Infrastructure</span>
+          <div className="p-6 border-t border-white/20 bg-white/40 backdrop-blur-md flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-2 opacity-60">
+              <ShieldCheck size={16} className="text-emerald-500" />
+              <span className="text-[10px] font-black uppercase text-slate-500 tracking-widest">PCI-DSS Compliant Infrastructure</span>
             </div>
             <div className="flex gap-3 w-full sm:w-auto">
               <button
                 onClick={() => setIsAddCardModalOpen(false)}
-                className="flex-1 sm:flex-none px-8 h-12 text-[11px] font-black uppercase tracking-widest text-slate-400 hover:text-slate-900 transition-all rounded-xl"
+                className="flex-1 sm:flex-none px-8 h-12 text-[11px] font-black uppercase tracking-widest text-slate-500 hover:text-slate-900 transition-all rounded-xl"
               >
                 CANCEL
               </button>
               <Button
                 onClick={handleAddCard}
                 isLoading={isSavingCard}
-                className="flex-1 sm:flex-none bg-[#0F172A] hover:bg-slate-800 text-white h-12 px-10 text-[11px] font-black uppercase tracking-widest rounded-xl shadow-xl shadow-slate-900/10 active:scale-95 transition-all"
+                className="flex-1 sm:flex-none bg-black hover:bg-slate-800 text-white h-12 px-10 text-[11px] font-black uppercase tracking-widest rounded-xl shadow-xl shadow-slate-900/10 active:scale-95 transition-all"
               >
                 Authorize Card
               </Button>
@@ -898,7 +932,7 @@ const SettingsPage: React.FC = () => {
         isOpen={isPasswordModalOpen}
         onClose={() => setIsPasswordModalOpen(false)}
         title={passwordStep === 'UPDATE_FORM' ? "Password Update" : "Secure Recovery"}
-        className="max-w-md w-full"
+        className="max-w-md w-full !bg-white/60 !backdrop-blur-2xl !border-white/40 !shadow-2xl"
       >
         <div className="py-2 text-start">
           {passwordStep === 'UPDATE_FORM' && (
@@ -909,45 +943,45 @@ const SettingsPage: React.FC = () => {
                   placeholder="••••••••"
                   value={passwordForm.current}
                   onChange={e => setPasswordForm({ ...passwordForm, current: e.target.value })}
-                  className="h-12 font-bold"
+                  className="h-12 font-bold bg-white/50 border-white/40 focus:bg-white"
                 />
                 <div className="flex justify-end">
                   <button
                     onClick={initiateForgotPassword}
-                    className="text-[10px] font-black text-blue-600 hover:text-blue-800 uppercase tracking-widest"
+                    className="text-[10px] font-black text-black hover:text-slate-600 uppercase tracking-widest transition-colors"
                   >
                     Forgot Password?
                   </button>
                 </div>
-                <div className="h-px bg-slate-100" />
+                <div className="h-px bg-white/20" />
                 <PasswordInput
                   label="New Password"
                   placeholder="Min. 8 characters"
                   value={passwordForm.new}
                   onChange={e => setPasswordForm({ ...passwordForm, new: e.target.value })}
-                  className="h-12 font-bold"
+                  className="h-12 font-bold bg-white/50 border-white/40 focus:bg-white"
                 />
                 <PasswordInput
                   label="Confirm New Password"
                   placeholder="••••••••"
                   value={passwordForm.confirm}
                   onChange={e => setPasswordForm({ ...passwordForm, confirm: e.target.value })}
-                  className="h-12 font-bold"
+                  className="h-12 font-bold bg-white/50 border-white/40 focus:bg-white"
                 />
               </div>
 
               {passwordError && (
-                <div className="bg-red-50 text-red-600 text-xs py-3 px-4 rounded-xl font-bold border border-red-100 flex items-center gap-2">
+                <div className="bg-rose-500/10 text-rose-600 text-xs py-3 px-4 rounded-xl font-bold border border-rose-500/20 flex items-center gap-2 backdrop-blur-sm">
                   <AlertCircle size={14} /> {passwordError}
                 </div>
               )}
 
               <div className="grid grid-cols-2 gap-4">
-                <Button variant="outline" onClick={() => setIsPasswordModalOpen(false)} className="h-12 text-[10px] font-black uppercase tracking-widest border-slate-200 rounded-xl">Cancel</Button>
+                <Button variant="outline" onClick={() => setIsPasswordModalOpen(false)} className="h-12 text-[10px] font-black uppercase tracking-widest border-white/40 bg-white/30 hover:bg-white/60 rounded-xl">Cancel</Button>
                 <Button
                   onClick={handleUpdatePassword}
                   isLoading={isUpdatingPassword}
-                  className="bg-[#0F172A] h-12 text-[10px] font-black uppercase tracking-widest shadow-xl rounded-xl"
+                  className="bg-black hover:bg-slate-800 text-white h-12 text-[10px] font-black uppercase tracking-widest shadow-xl rounded-xl active:scale-95"
                 >
                   Save Update
                 </Button>
@@ -957,8 +991,8 @@ const SettingsPage: React.FC = () => {
 
           {passwordStep === 'FORGOT_OTP' && (
             <div className="space-y-8 text-center animate-in slide-in-from-right-4 duration-300">
-              <div className="w-16 h-16 bg-blue-50 rounded-2xl flex items-center justify-center mx-auto shadow-inner">
-                <ShieldCheck className="text-blue-500 w-8 h-8" />
+              <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center mx-auto shadow-sm border border-white/40">
+                <ShieldCheck className="text-black w-8 h-8" />
               </div>
               <div>
                 <h4 className="text-lg font-black text-slate-900 uppercase tracking-tight">Verification Check</h4>
@@ -987,19 +1021,19 @@ const SettingsPage: React.FC = () => {
                       if (e.key === 'Backspace' && !forgotOtp[idx] && idx > 0) forgotOtpRefs.current[idx - 1]?.focus();
                     }}
                     className={cn(
-                      "w-10 h-14 rounded-xl border text-center text-xl font-black focus:outline-none focus:ring-4 transition-all",
-                      passwordError ? "border-red-300 bg-red-50" : "border-slate-200 bg-slate-50"
+                      "w-10 h-14 rounded-xl border text-center text-xl font-black focus:outline-none focus:ring-4 transition-all bg-white/50 backdrop-blur-sm",
+                      passwordError ? "border-rose-300 bg-rose-50" : "border-white/40 focus:border-black/20 focus:ring-black/5"
                     )}
                   />
                 ))}
               </div>
 
               <div className="grid grid-cols-2 gap-4">
-                <Button variant="outline" onClick={() => setPasswordStep('UPDATE_FORM')} className="h-12 text-[10px] font-black uppercase tracking-widest border-slate-200 rounded-xl">Back</Button>
+                <Button variant="outline" onClick={() => setPasswordStep('UPDATE_FORM')} className="h-12 text-[10px] font-black uppercase tracking-widest border-white/40 bg-white/30 hover:bg-white/60 rounded-xl">Back</Button>
                 <Button
                   onClick={verifyForgotOtp}
                   disabled={forgotOtp.join('').length !== 6}
-                  className="bg-[#0F172A] h-12 text-[10px] font-black uppercase tracking-widest shadow-xl rounded-xl"
+                  className="bg-black hover:bg-slate-800 text-white h-12 text-[10px] font-black uppercase tracking-widest shadow-xl rounded-xl active:scale-95 disabled:opacity-50"
                 >
                   Verify Identity
                 </Button>
@@ -1010,8 +1044,8 @@ const SettingsPage: React.FC = () => {
           {passwordStep === 'FORGOT_RESET' && (
             <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
               <div className="text-center">
-                <div className="w-16 h-16 bg-emerald-50 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-emerald-100">
-                  <KeyRound className="text-emerald-600 w-8 h-8" />
+                <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center mx-auto mb-4 border border-white/40 shadow-sm">
+                  <KeyRound className="text-emerald-500 w-8 h-8" />
                 </div>
                 <h4 className="text-lg font-black text-slate-900 uppercase tracking-tight">New Credentials</h4>
                 <p className="text-xs text-slate-500 font-medium mt-1">Security cleared. Establish your new password.</p>
@@ -1023,21 +1057,21 @@ const SettingsPage: React.FC = () => {
                   placeholder="Min. 8 characters"
                   value={passwordForm.new}
                   onChange={e => setPasswordForm({ ...passwordForm, new: e.target.value })}
-                  className="h-12 font-bold"
+                  className="h-12 font-bold bg-white/50 border-white/40 focus:bg-white"
                 />
                 <PasswordInput
                   label="Confirm New Password"
                   placeholder="••••••••"
                   value={passwordForm.confirm}
                   onChange={e => setPasswordForm({ ...passwordForm, confirm: e.target.value })}
-                  className="h-12 font-bold"
+                  className="h-12 font-bold bg-white/50 border-white/40 focus:bg-white"
                 />
               </div>
 
               <Button
                 onClick={handleFinalReset}
                 isLoading={isUpdatingPassword}
-                className="w-full bg-[#0F172A] h-14 text-xs font-black uppercase tracking-widest shadow-xl rounded-2xl transition-all active:scale-95"
+                className="w-full bg-black hover:bg-slate-800 text-white h-14 text-xs font-black uppercase tracking-widest shadow-xl rounded-2xl transition-all active:scale-95"
               >
                 Reset & Finalize
               </Button>
@@ -1050,11 +1084,11 @@ const SettingsPage: React.FC = () => {
         isOpen={isMfaChallengeOpen}
         onClose={() => setIsMfaChallengeOpen(false)}
         title="Security Verification"
-        className="max-w-md w-full"
+        className="max-w-md w-full !bg-white/60 !backdrop-blur-2xl !border-white/40 !shadow-2xl"
       >
         <div className="space-y-6 text-center py-4">
-          <div className="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mx-auto shadow-inner">
-            <ShieldAlert className="text-blue-600 w-8 h-8" />
+          <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center mx-auto shadow-sm border border-white/40">
+            <ShieldAlert className="text-amber-500 w-8 h-8" />
           </div>
           <div className="space-y-2">
             <h4 className="text-lg font-bold text-slate-900 uppercase tracking-tight">MFA Sensitivity Challenge</h4>
@@ -1062,10 +1096,10 @@ const SettingsPage: React.FC = () => {
               Please confirm your password to {user?.mfaEnabled ? 'disable' : 'enable'} Multi-Factor Protection.
             </p>
           </div>
-          <PasswordInput label="Confirm Identity" placeholder="••••••••" className="text-center font-bold h-12" />
+          <PasswordInput label="Confirm Identity" placeholder="••••••••" className="text-center font-bold h-12 bg-white/50 border-white/40 focus:bg-white" />
           <div className="grid grid-cols-2 gap-4">
-            <Button variant="outline" onClick={() => setIsMfaChallengeOpen(false)} className="h-12 text-[10px] font-black uppercase tracking-widest border-slate-200 rounded-xl">Cancel</Button>
-            <Button onClick={confirmMfaChange} className="bg-[#0F172A] h-12 text-[10px] font-black uppercase tracking-widest shadow-xl rounded-xl">Authorize Change</Button>
+            <Button variant="outline" onClick={() => setIsMfaChallengeOpen(false)} className="h-12 text-[10px] font-black uppercase tracking-widest border-white/40 bg-white/30 hover:bg-white/60 rounded-xl">Cancel</Button>
+            <Button onClick={confirmMfaChange} className="bg-black hover:bg-slate-800 text-white h-12 text-[10px] font-black uppercase tracking-widest shadow-xl rounded-xl active:scale-95">Authorize Change</Button>
           </div>
         </div>
       </Modal>
@@ -1074,10 +1108,10 @@ const SettingsPage: React.FC = () => {
         isOpen={isEmailVerifyOpen}
         onClose={() => setIsEmailVerifyOpen(false)}
         title="Email Verification"
-        className="max-w-md w-full"
+        className="max-w-md w-full !bg-white/60 !backdrop-blur-2xl !border-white/40 !shadow-2xl"
       >
         <div className="space-y-8 py-4 text-center">
-          <div className="w-16 h-16 bg-indigo-50 rounded-2xl flex items-center justify-center mx-auto shadow-inner">
+          <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center mx-auto shadow-sm border border-white/40">
             <ShieldCheck className="text-indigo-500 w-8 h-8" />
           </div>
           <div className="space-y-2">
@@ -1106,20 +1140,20 @@ const SettingsPage: React.FC = () => {
                   if (e.key === 'Backspace' && !emailOtp[idx] && idx > 0) otpRefs.current[idx - 1]?.focus();
                 }}
                 className={cn(
-                  "w-10 h-14 rounded-xl border text-center text-xl font-black focus:outline-none focus:ring-4 transition-all",
-                  emailError ? "border-red-300 bg-red-50" : "border-slate-200 bg-slate-50"
+                  "w-10 h-14 rounded-xl border text-center text-xl font-black focus:outline-none focus:ring-4 transition-all bg-white/50 backdrop-blur-sm",
+                  emailError ? "border-rose-300 bg-rose-50" : "border-white/40 focus:border-black/20 focus:ring-black/5"
                 )}
               />
             ))}
           </div>
           {emailError && (
-            <div className="bg-red-50 text-red-600 text-xs py-3 px-4 rounded-xl font-bold border border-red-100 flex items-center gap-2">
+            <div className="bg-rose-500/10 text-rose-600 text-xs py-3 px-4 rounded-xl font-bold border border-rose-500/20 flex items-center gap-2 backdrop-blur-sm">
               <AlertCircle size={14} /> {emailError}
             </div>
           )}
           <div className="grid grid-cols-2 gap-4">
-            <Button variant="outline" onClick={() => setIsEmailVerifyOpen(false)} className="h-12 text-[10px] font-black uppercase tracking-widest border-slate-200 rounded-xl">Cancel</Button>
-            <Button onClick={verifyEmailOtp} className="bg-[#0F172A] h-12 text-[10px] font-black uppercase tracking-widest shadow-xl rounded-xl">Verify & Save</Button>
+            <Button variant="outline" onClick={() => setIsEmailVerifyOpen(false)} className="h-12 text-[10px] font-black uppercase tracking-widest border-white/40 bg-white/30 hover:bg-white/60 rounded-xl">Cancel</Button>
+            <Button onClick={verifyEmailOtp} className="bg-black hover:bg-slate-800 text-white h-12 text-[10px] font-black uppercase tracking-widest shadow-xl rounded-xl active:scale-95">Verify & Save</Button>
           </div>
         </div>
       </Modal>
@@ -1129,31 +1163,31 @@ const SettingsPage: React.FC = () => {
         isOpen={isDeleteAccountModalOpen}
         onClose={() => setIsDeleteAccountModalOpen(false)}
         title="Delete Account"
-        className="max-w-md w-full"
+        className="max-w-md w-full !bg-white/60 !backdrop-blur-2xl !border-white/40 !shadow-2xl"
       >
         <div className="space-y-6 py-4 text-center">
-          <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto shadow-inner">
-            <Trash2 className="text-red-600 w-8 h-8" />
+          <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center mx-auto shadow-sm border border-white/40">
+            <Trash2 className="text-rose-500 w-8 h-8" />
           </div>
           <div className="space-y-2">
-            <h4 className="text-lg font-bold text-red-600 uppercase tracking-tight">Permanent Deletion</h4>
+            <h4 className="text-lg font-bold text-rose-600 uppercase tracking-tight">Permanent Deletion</h4>
             <p className="text-sm text-slate-500 font-medium leading-relaxed">
-              This action is <span className="font-bold text-red-600">irreversible</span>. All your data, memberships, and account information will be permanently deleted.
+              This action is <span className="font-bold text-rose-600">irreversible</span>. All your data, memberships, and account information will be permanently deleted.
             </p>
           </div>
 
-          <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-start">
-            <p className="text-xs text-red-600 font-bold mb-2">To confirm, type "delete my account" below:</p>
+          <div className="bg-rose-500/5 backdrop-blur-md border border-rose-500/20 rounded-xl p-4 text-start">
+            <p className="text-xs text-rose-600 font-bold mb-2">To confirm, type "delete my account" below:</p>
             <Input
               value={deleteConfirmText}
               onChange={(e) => setDeleteConfirmText(e.target.value)}
               placeholder="delete my account"
-              className="bg-white border-red-200 focus:border-red-400 font-mono text-sm"
+              className="bg-white/60 border-rose-500/20 focus:border-rose-400 focus:ring-rose-500/10 font-mono text-sm"
             />
           </div>
 
           {deleteAccountError && (
-            <div className="p-3 rounded-lg bg-red-50 text-red-600 text-xs font-bold border border-red-100">
+            <div className="p-3 rounded-xl bg-rose-500/10 text-rose-600 text-xs font-bold border border-rose-500/20 backdrop-blur-sm">
               {deleteAccountError}
             </div>
           )}
@@ -1162,7 +1196,7 @@ const SettingsPage: React.FC = () => {
             <Button
               variant="outline"
               onClick={() => setIsDeleteAccountModalOpen(false)}
-              className="h-12 text-[10px] font-black uppercase tracking-widest border-slate-200 rounded-xl"
+              className="h-12 text-[10px] font-black uppercase tracking-widest border-white/40 bg-white/30 hover:bg-white/60 rounded-xl transition-all"
             >
               Cancel
             </Button>
@@ -1170,7 +1204,7 @@ const SettingsPage: React.FC = () => {
               onClick={handleDeleteAccount}
               isLoading={isDeletingAccount}
               disabled={deleteConfirmText.toLowerCase() !== 'delete my account' || isDeletingAccount}
-              className="bg-red-600 hover:bg-red-700 h-12 text-[10px] font-black uppercase tracking-widest shadow-xl rounded-xl disabled:opacity-50"
+              className="bg-rose-500 hover:bg-rose-600 text-white h-12 text-[10px] font-black uppercase tracking-widest shadow-xl rounded-xl disabled:opacity-50 transition-all active:scale-95"
             >
               Delete Forever
             </Button>
@@ -1180,15 +1214,15 @@ const SettingsPage: React.FC = () => {
 
       {/* Global Success Toast */}
       {isSuccessToast && (
-        <div className="fixed top-24 right-8 z-[9999] bg-slate-900 text-white px-8 py-4 rounded-2xl shadow-2xl animate-in slide-in-from-right-10 duration-300 flex items-center gap-5">
-          <div className="w-10 h-10 rounded-xl bg-emerald-500 flex items-center justify-center flex-shrink-0 shadow-lg shadow-emerald-500/20">
+        <div className="fixed top-24 right-8 z-[9999] bg-white/80 backdrop-blur-2xl text-slate-900 border border-white px-8 py-4 rounded-2xl shadow-xl shadow-slate-200/50 animate-in slide-in-from-right-10 duration-300 flex items-center gap-5">
+          <div className="w-10 h-10 rounded-xl bg-emerald-500 flex items-center justify-center flex-shrink-0 shadow-lg shadow-emerald-500/20 text-white">
             <Check size={20} strokeWidth={4} />
           </div>
           <div className="text-start">
-            <p className="text-xs font-black uppercase tracking-widest leading-none">Settings Refreshed</p>
-            <p className="text-[11px] font-bold text-slate-400 mt-1 uppercase tracking-tight">{successMsg}</p>
+            <p className="text-xs font-black uppercase tracking-widest leading-none text-slate-900">Settings Refreshed</p>
+            <p className="text-[11px] font-bold text-slate-500 mt-1 uppercase tracking-tight">{successMsg}</p>
           </div>
-          <button onClick={() => setIsSuccessToast(false)} className="ml-4 p-1 hover:bg-white/10 rounded-lg transition-colors">
+          <button onClick={() => setIsSuccessToast(false)} className="ml-4 p-2 hover:bg-black/5 rounded-xl transition-colors text-slate-400 hover:text-slate-900">
             <X size={16} />
           </button>
         </div>

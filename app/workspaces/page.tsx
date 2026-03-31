@@ -602,8 +602,15 @@ const WorkspacesPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] font-sans pb-32 md:pb-20 w-full overflow-x-hidden text-start">
-      <header className="bg-white border-b border-slate-100 shadow-sm sticky top-0 z-50 w-full">
+    <div className="min-h-screen bg-transparent font-sans pb-32 md:pb-20 w-full overflow-x-hidden text-start relative">
+      {/* Ambient Background */}
+      <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden bg-slate-50/50">
+        <div className="absolute top-[-20%] right-[-10%] w-[800px] h-[800px] bg-purple-300/30 rounded-full blur-[120px] mix-blend-multiply opacity-100 animate-pulse" />
+        <div className="absolute bottom-[-20%] left-[-10%] w-[600px] h-[600px] bg-blue-300/30 rounded-full blur-[100px] mix-blend-multiply opacity-100 animate-pulse" style={{ animationDelay: '2s' }} />
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px]" />
+      </div>
+
+      <header className="bg-white/70 backdrop-blur-xl border-b border-slate-200/60 shadow-sm sticky top-0 z-50 w-full">
         <div className="w-full px-4 md:px-12 h-16 md:h-20 flex items-center justify-between">
           <div className="flex items-center gap-2 md:gap-3">
             <div className="bg-[#0F172A] p-1.5 md:p-2 rounded-lg md:rounded-xl shadow-lg shadow-slate-200 cursor-pointer" onClick={() => navigate('/workspaces')}>
@@ -773,13 +780,14 @@ const WorkspacesPage: React.FC = () => {
               >
                 <button
                   onClick={() => navigate('/workspaces/create')}
-                  className="w-full h-full text-center bg-white border-2 border-dashed border-slate-200 rounded-[2rem] p-8 flex flex-col items-center justify-center hover:border-indigo-400 hover:bg-indigo-50/30 transition-all duration-300 group shadow-sm hover:shadow-lg"
+                  className="w-full h-full text-center bg-white/80 backdrop-blur-md border-2 border-dashed border-slate-300/80 rounded-[2rem] p-8 flex flex-col items-center justify-center hover:border-indigo-500 hover:bg-indigo-50/50 transition-all duration-300 group shadow-sm hover:shadow-xl hover:-translate-y-1"
                 >
-                  <div className="w-20 h-20 bg-slate-50 rounded-2xl flex items-center justify-center mb-6 group-hover:bg-indigo-100 group-hover:scale-110 transition-all duration-300 shadow-inner">
-                    <Plus size={32} className="text-slate-400 group-hover:text-indigo-600 transition-colors" />
+                  <div className="w-24 h-24 bg-white border border-slate-200 rounded-3xl flex items-center justify-center mb-6 group-hover:bg-indigo-600 group-hover:border-indigo-600 group-hover:scale-110 transition-all duration-300 shadow-sm relative overflow-hidden">
+                    <div className="absolute inset-0 bg-indigo-50/50 opacity-0 group-hover:opacity-100 transition-opacity" />
+                    <Plus size={40} className="text-slate-400 group-hover:text-white transition-colors duration-300" />
                   </div>
-                  <span className="text-lg font-bold text-slate-700 group-hover:text-indigo-700 transition-colors">Create New Studio</span>
-                  <span className="text-sm text-slate-500 mt-2 font-medium max-w-[200px]">Set up a new workspace for your events and teams</span>
+                  <span className="text-xl font-black text-slate-800 group-hover:text-indigo-700 transition-colors uppercase tracking-tight">Create New Studio</span>
+                  <span className="text-xs font-bold text-slate-400 mt-2 uppercase tracking-wide max-w-[200px] group-hover:text-indigo-600/70 transition-colors">Set up a new workspace for your events and teams</span>
                 </button>
               </motion.div>
             </div>
@@ -1151,7 +1159,7 @@ const WorkspaceCard = ({ workspace, onOpen, onDelete, onManageMembers, isAdmin, 
       transition={{ duration: 0.2 }}
       className="h-full min-h-[320px]"
     >
-      <div className="bg-white rounded-[2rem] shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden flex flex-col h-full border border-slate-100 group relative">
+      <div className="bg-white/90 backdrop-blur-md rounded-[2rem] shadow-md hover:shadow-2xl transition-all duration-300 overflow-hidden flex flex-col h-full border border-slate-200 group relative">
         {/* Subtle top decoration */}
         <div className={`absolute top-0 left-0 w-full h-1 ${colors.button} opacity-0 group-hover:opacity-100 transition-opacity duration-300`} />
         
@@ -1181,7 +1189,7 @@ const WorkspaceCard = ({ workspace, onOpen, onDelete, onManageMembers, isAdmin, 
                       className="absolute top-full right-0 mt-2 w-56 bg-white rounded-xl shadow-2xl border border-slate-100 z-50 overflow-hidden py-1"
                     >
                       <button onClick={() => { onManageMembers(); setIsMenuOpen(false); }} className="w-full text-left px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-600 hover:bg-slate-50 flex items-center gap-3 transition-colors">
-                        <Users size={16} className="text-slate-400" /> Manage Members
+                        <Users size={16} className="text-slate-400" /> Edit Studio
                       </button>
                       <div className="h-px bg-slate-50 mx-4" />
                       <button onClick={() => { onDelete(); setIsMenuOpen(false); }} className="w-full text-left px-4 py-3 text-xs font-bold uppercase tracking-wider text-red-500 hover:bg-red-50 flex items-center gap-3 transition-colors">
@@ -1194,18 +1202,18 @@ const WorkspaceCard = ({ workspace, onOpen, onDelete, onManageMembers, isAdmin, 
             )}
           </div>
 
-          <div className="grid grid-cols-3 gap-2 mb-8 bg-slate-50/50 rounded-xl p-4 border border-slate-100/50">
+          <div className="grid grid-cols-3 gap-2 mb-8 bg-slate-100/50 rounded-2xl p-4 border border-slate-200">
             <div className="text-center space-y-1">
-              <p className="text-2xl font-bold text-slate-700">{workspace.realEventsCount}</p>
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Events</p>
+              <p className="text-2xl font-black text-slate-800">{workspace.realEventsCount}</p>
+              <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Events</p>
             </div>
-            <div className="text-center space-y-1 border-x border-slate-200/50">
-              <p className="text-2xl font-bold text-slate-700">{workspace.realMembersCount}</p>
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Team</p>
+            <div className="text-center space-y-1 border-x border-slate-200">
+              <p className="text-2xl font-black text-slate-800">{workspace.realMembersCount}</p>
+              <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Team</p>
             </div>
             <div className="text-center space-y-1">
-              <p className="text-xl font-bold text-slate-700 mt-1">{formatBytes(workspace.realStorage)}</p>
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Used</p>
+              <p className="text-lg font-black text-slate-800 mt-1">{formatBytes(workspace.realStorage)}</p>
+              <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Used</p>
             </div>
           </div>
 
