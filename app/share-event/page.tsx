@@ -38,7 +38,7 @@ const ShareEventPage: React.FC = () => {
     const { eventId } = useParams<{ eventId: string }>();
     const navigate = useNavigate();
     const { t, isRTL } = useTranslation();
-    const { getEventById } = useEvents();
+    const { getEventById, updateEvent, refreshEvents } = useEvents();
     const [event, setEvent] = useState<LocalEvent | null>(null);
 
     // Real event data state
@@ -115,15 +115,18 @@ const ShareEventPage: React.FC = () => {
         if (!eventId) return;
         setIsSaving(true);
         try {
-            await eventsApi.updateShareSettings(eventId, {
-                pin_required: guestPinRequired, // Assuming uniform setting for now
-                pin_code: pinCode
+            await updateEvent(eventId, {
+                pin_required: guestPinRequired, 
+                pin_code: guestPinRequired ? pinCode : undefined
             });
             // Update local state if needed
             // Also update others if we want consistency
             setSelectionPinRequired(guestPinRequired);
             setFullPinRequired(guestPinRequired);
 
+            // Fetch to ensure latest state is synced
+            await refreshEvents();
+            
             // Show success ? useToast is not imported but alert uses basic alert
             // alert(t('changes_saved_success')); 
         } catch (error) {
