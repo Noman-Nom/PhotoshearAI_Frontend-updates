@@ -14,6 +14,7 @@ import {
   HardDrive,
   Settings,
   CalendarDays
+  // --sheare events
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useWorkspace } from '../../contexts/WorkspaceContext';
