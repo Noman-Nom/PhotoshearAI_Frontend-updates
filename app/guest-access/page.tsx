@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Camera, ArrowLeft, User, AlertCircle, Mail, ScanFace } from 'lucide-react';
+import { Camera, ArrowLeft, User, Lock, AlertCircle, Mail, ScanFace } from 'lucide-react';
 import { saveGuestToRegistry } from '../../constants';
 import { useEvents } from '../../contexts/EventsContext';
 import { Button } from '../../components/ui/Button';
@@ -10,7 +10,7 @@ import { cn } from '../../utils/cn';
 import { clientAccessApi } from '../../services/clientAccessApi';
 import { facesApi } from '../../services/facesApi';
 
-type Step = 'INFO' | 'SCAN';
+type Step = 'LOADING' | 'PIN' | 'INFO' | 'SCAN';
 
 const GuestAccessPage: React.FC = () => {
     const { eventId } = useParams<{ eventId: string }>();
@@ -19,11 +19,14 @@ const GuestAccessPage: React.FC = () => {
     const { getEventById } = useEvents();
 
     // Event data state
-    const [eventData, setEventData] = useState<{ id: string; title: string; workspaceId: string } | null>(null);
+    const [eventData, setEventData] = useState<{ id: string; title: string; workspaceId: string; pinRequired?: boolean; pinCode?: string } | null>(null);
     const [guestToken, setGuestToken] = useState<string | null>(null);
 
+    const [pin, setPin] = useState(['', '', '', '']);
+    const pinRefs = useRef<(HTMLInputElement | null)[]>([]);
+
     // State - Simplified: only name (required) and email (optional)
-    const [step, setStep] = useState<Step>('INFO');
+    const [step, setStep] = useState<Step>('LOADING');
     const [formData, setFormData] = useState({
         name: '',
         email: ''
@@ -57,13 +60,60 @@ const GuestAccessPage: React.FC = () => {
                     setEventData({
                         id: event.id,
                         title: event.title,
-                        workspaceId: event.workspace_id
+                        workspaceId: event.workspace_id,
+                        pinRequired: event.pin_required,
+                        pinCode: event.pin_code
                     });
+                    setStep(event.pin_required ? 'PIN' : 'INFO');
+                } else {
+                    setStep('INFO');
                 }
+            } else {
+                setStep('INFO');
             }
         };
         loadEvent();
     }, [eventId, getEventById]);
+
+    const handlePinChange = (index: number, value: string) => {
+        if (!/^\d*$/.test(value)) return;
+        if (value.length > 1) value = value.slice(-1);
+
+        const newPin = [...pin];
+        newPin[index] = value;
+        setPin(newPin);
+        setError('');
+
+        if (value && index < 3) {
+            pinRefs.current[index + 1]?.focus();
+        }
+    };
+
+    const handlePinKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (e.key === 'Backspace' && !pin[index] && index > 0) {
+            pinRefs.current[index - 1]?.focus();
+        }
+    };
+
+    const handlePinContinue = () => {
+        const enteredPin = pin.join('');
+        if (enteredPin.length !== 4) {
+            setError('Please enter the 4-digit PIN.');
+            return;
+        }
+        
+        if (eventData?.pinRequired && eventData.pinCode) {
+            if (enteredPin !== eventData.pinCode) {
+                setError('Invalid event PIN. Please try again.');
+                return;
+            }
+        }
+        
+        setError('');
+        setStep('INFO');
+    };
+    
+    const isPinComplete = pin.join('').length === 4;
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value } = e.target;
@@ -255,6 +305,73 @@ const GuestAccessPage: React.FC = () => {
         setIsScanning(false);
         setIsCameraReady(false);
     };
+
+    if (step === 'LOADING') {
+        return (
+            <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center p-4">
+                <p className="text-slate-500 font-medium">Loading event details...</p>
+            </div>
+        );
+    }
+
+    if (step === 'PIN') {
+        return (
+            <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center p-4 font-sans">
+                <div className="bg-white w-full max-w-[440px] rounded-[2rem] shadow-2xl p-8 sm:p-10 text-center relative overflow-hidden animate-in fade-in zoom-in-95 duration-300 border border-slate-100">
+                    <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500"></div>
+                    
+                    <div className="w-16 h-16 bg-blue-50 rounded-[1.25rem] flex items-center justify-center mx-auto mb-6 mt-2 shadow-inner">
+                        <Lock className="text-blue-500 w-7 h-7 stroke-[2]" />
+                    </div>
+
+                    <h1 className="text-2xl font-black text-slate-900 mb-2 tracking-tight">Protected Event</h1>
+                    <p className="text-sm text-slate-500 mb-8 font-medium px-4">
+                        Please enter the 4-digit PIN provided by the event host
+                    </p>
+
+                    <div className="flex justify-center gap-3 sm:gap-4 mb-8" dir="ltr">
+                        {pin.map((digit, index) => (
+                            <input
+                                key={index}
+                                ref={(el) => {
+                                    if (el) pinRefs.current[index] = el;
+                                }}
+                                type="text"
+                                inputMode="numeric"
+                                pattern="\d*"
+                                maxLength={1}
+                                value={digit}
+                                onChange={(e) => handlePinChange(index, e.target.value)}
+                                onKeyDown={(e) => handlePinKeyDown(index, e)}
+                                className={cn(
+                                    "w-12 h-14 sm:w-14 sm:h-16 text-center text-2xl font-bold bg-slate-50 border-2 rounded-xl transition-all outline-none",
+                                    digit ? "border-blue-500 text-blue-600 shadow-md transform scale-105" : "border-slate-200 text-slate-900 focus:border-blue-400 focus:bg-white",
+                                    error && "border-red-400 bg-red-50 text-red-600"
+                                )}
+                            />
+                        ))}
+                    </div>
+
+                    {error && (
+                        <p className="text-sm text-red-500 font-medium mb-6 animate-in slide-in-from-top-2">{error}</p>
+                    )}
+
+                    <Button 
+                        onClick={handlePinContinue}
+                        disabled={!isPinComplete}
+                        className={cn(
+                            "w-full h-12 text-base font-semibold rounded-xl transition-all shadow-lg hover:shadow-xl",
+                            isPinComplete 
+                                ? "bg-blue-600 hover:bg-blue-700 text-white translate-y-[-2px]" 
+                                : "bg-slate-100 text-slate-400 shadow-none hover:shadow-none"
+                        )}
+                    >
+                        Access Event
+                    </Button>
+                </div>
+            </div>
+        );
+    }
 
     // SCAN STEP
     if (step === 'SCAN') {
