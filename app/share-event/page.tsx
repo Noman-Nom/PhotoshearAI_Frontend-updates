@@ -63,6 +63,7 @@ const ShareEventPage: React.FC = () => {
     useEffect(() => {
         const loadEvent = async () => {
             if (eventId) {
+                // Load Event Details
                 const found = await getEventById(eventId);
                 if (found) {
                     setEvent({
@@ -71,20 +72,20 @@ const ShareEventPage: React.FC = () => {
                         customerEmail: found.customer_email || undefined,
                         customerName: found.customer_name || undefined
                     });
-
-                    // In a real app, we would fetch share settings specifically
-                    // For now, assuming event object has them or defaults
-                    // @ts-ignore - The type definition in frontend might be missing these fields but API returns them
-                    if (found.pin_code) setPinCode(found.pin_code);
-                    // @ts-ignore
-                    if (found.pin_required !== undefined) {
-                        // @ts-ignore
-                        setGuestPinRequired(found.pin_required);
-                        // @ts-ignore
-                        setSelectionPinRequired(found.pin_required);
-                        // @ts-ignore
-                        setFullPinRequired(found.pin_required);
+                }
+                
+                // Load Share Settings dynamically from the dedicated endpoint
+                try {
+                    const settings = await eventsApi.getShareSettings(eventId);
+                    if (settings) {
+                        setPinCode(settings.pin_code || '0000');
+                        setGuestPinRequired(settings.pin_required || false);
+                        setSelectionPinRequired(settings.pin_required || false);
+                        setFullPinRequired(settings.pin_required || false);
                     }
+                } catch(error) {
+                    console.error("Failed to load share settings", error);
+                    // Fallback gracefully just in case, though it should exist
                 }
             }
         };
@@ -115,20 +116,23 @@ const ShareEventPage: React.FC = () => {
         if (!eventId) return;
         setIsSaving(true);
         try {
+            await eventsApi.updateShareSettings(eventId, {
+                pin_required: guestPinRequired, 
+                pin_code: guestPinRequired ? pinCode : undefined
+            });
+            // Also update the core event list object with the simplified flags just to be safe
             await updateEvent(eventId, {
                 pin_required: guestPinRequired, 
                 pin_code: guestPinRequired ? pinCode : undefined
             });
-            // Update local state if needed
-            // Also update others if we want consistency
+            
+            // Sync states locally
             setSelectionPinRequired(guestPinRequired);
             setFullPinRequired(guestPinRequired);
 
-            // Fetch to ensure latest state is synced
+            // Fetch to ensure latest state is synced across the app
             await refreshEvents();
             
-            // Show success ? useToast is not imported but alert uses basic alert
-            // alert(t('changes_saved_success')); 
         } catch (error) {
             console.error("Failed to update share settings", error);
             alert("Failed to save settings");

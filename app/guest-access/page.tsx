@@ -102,8 +102,10 @@ const GuestAccessPage: React.FC = () => {
             return;
         }
         
-        if (eventData?.pinRequired && eventData.pinCode) {
-            if (enteredPin !== eventData.pinCode) {
+        if (eventData?.pinRequired) {
+            // If the PIN is required, block entry if it doesn't match the valid code.
+            // If the event somehow lacks a pinCode, fail-safe to block access.
+            if (!eventData.pinCode || enteredPin !== eventData.pinCode) {
                 setError('Invalid event PIN. Please try again.');
                 return;
             }
