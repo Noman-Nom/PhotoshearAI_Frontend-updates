@@ -930,7 +930,73 @@ const WorkspacesPage: React.FC = () => {
       </div>
 
       <Modal isOpen={isAddMemberModalOpen} onClose={() => setIsAddMemberModalOpen(false)} title={editingMemberId ? "Edit Global Member" : "Invite Global Member"} className="max-w-4xl w-full" contentClassName="p-0 overflow-hidden">
-        {/* ... Modal Content ... */}
+        <div className="flex flex-col max-h-[85vh]">
+          <div className="flex-1 p-6 sm:p-12 space-y-10 bg-white overflow-y-auto custom-scrollbar pb-24 text-start">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 sm:gap-10">
+              <div className="space-y-2 text-start">
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] ml-0.5">FIRST NAME *</label>
+                <div className="relative group"><div className="absolute start-3.5 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-slate-900 transition-colors"><User size={18} /></div><input type="text" placeholder="John" value={inviteForm.firstName} onChange={e => setInviteForm({ ...inviteForm, firstName: e.target.value })} className="w-full ps-11 pe-4 py-3.5 bg-slate-50 border border-transparent rounded-xl text-sm font-semibold normal-case text-slate-900 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all outline-none text-start shadow-inner" /></div>
+              </div>
+              <div className="space-y-2 text-start">
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] ml-0.5">LAST NAME</label>
+                <div className="relative group"><div className="absolute start-3.5 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-slate-900 transition-colors"><User size={18} /></div><input type="text" placeholder="Doe" value={inviteForm.lastName} onChange={e => setInviteForm({ ...inviteForm, lastName: e.target.value })} className="w-full ps-11 pe-4 py-3.5 bg-slate-50 border border-transparent rounded-xl text-sm font-semibold normal-case text-slate-900 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all outline-none text-start shadow-inner" /></div>
+              </div>
+              <div className="space-y-2 text-start">
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] ml-0.5">EMAIL *</label>
+                <div className="relative group"><div className="absolute start-3.5 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-slate-900 transition-colors"><Mail size={18} /></div><input type="email" disabled={!!editingMemberId} placeholder="email@work.com" value={inviteForm.email} onChange={e => setInviteForm({ ...inviteForm, email: e.target.value })} className={cn("w-full ps-11 pe-4 py-3.5 bg-slate-50 border border-transparent rounded-xl text-sm font-semibold normal-case text-slate-900 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all outline-none text-start shadow-inner", editingMemberId && "opacity-50 cursor-not-allowed")} /></div>
+              </div>
+              <div className="space-y-2 text-start">
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] ml-0.5">ROLE *</label>
+                <div className="relative group">
+                  <div className="absolute start-3.5 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-slate-900 transition-colors pointer-events-none z-10"><Briefcase size={18} /></div>
+                  <Select
+                    value={inviteForm.roleId}
+                    onChange={e => setInviteForm({ ...inviteForm, roleId: e.target.value })}
+                    options={[
+                      { label: "SELECT A ROLE FROM LIST", value: "" },
+                      ...assignableRoles.map(r => ({
+                        label: `${r.name.toUpperCase()} [${r.level === 'organization' ? 'ORG' : 'STUDIO'}]`,
+                        value: r.id
+                      }))
+                    ]}
+                    className="ps-11 bg-slate-50 border-none rounded-xl font-bold h-[52px] text-[11px] uppercase tracking-wide shadow-inner focus:ring-slate-900/5"
+                  />
+                </div>
+              </div>
+            </div>
+            <div className="space-y-2 text-start pb-6">
+              <label className="text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] ml-0.5">STUDIO ACCESS</label>
+              <div className="relative" ref={studioDropdownRef}>
+                <button type="button" onClick={() => setIsStudioDropdownOpen(!isStudioDropdownOpen)} className={cn("w-full bg-slate-50 h-[56px] px-6 rounded-xl border border-transparent flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-700 hover:bg-slate-100 transition-all shadow-inner", isStudioDropdownOpen && "ring-2 ring-slate-900")}><span className="truncate">{getStudioDropdownLabel()}</span><ChevronDown size={20} className={cn("text-slate-400 transition-transform duration-300", isStudioDropdownOpen && "rotate-180")} /></button>
+                {isStudioDropdownOpen && (
+                  <div className="absolute top-full left-0 right-0 mt-4 bg-white rounded-2xl shadow-[0_25px_60px_-15px_rgba(0,0,0,0.2)] border border-slate-100 z-50 overflow-hidden animate-in fade-in slide-in-from-top-4 duration-300">
+                    <div className="p-4 border-b border-slate-50 bg-slate-50/50"><div className="relative"><Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={16} /><input type="text" placeholder="Search studios..." value={studioSearchTerm} onChange={e => setStudioSearchTerm(e.target.value)} className="w-full bg-white border border-slate-200 rounded-xl pl-11 pr-5 py-3 text-xs font-medium focus:ring-2 focus:ring-slate-100 focus:border-slate-400 outline-none text-start" autoFocus /></div></div>
+                    <div className="max-h-[320px] overflow-y-auto py-3 custom-scrollbar">
+                      <button type="button" onClick={() => toggleStudioSelection('all')} className={cn("w-full px-6 py-4 text-start text-[11px] font-bold uppercase tracking-widest transition-colors flex items-center gap-4", inviteForm.selectedStudioIds.includes('all') ? "bg-blue-50 text-blue-600" : "text-slate-600 hover:bg-slate-50")}><div className={cn("w-5 h-5 rounded border-2 flex items-center justify-center transition-all", inviteForm.selectedStudioIds.includes('all') ? "bg-blue-600 border-blue-600" : "border-slate-300 bg-white")}>{inviteForm.selectedStudioIds.includes('all') && <Check size={12} strokeWidth={4} className="text-white" />}</div><Grid size={18} className="text-slate-400" /><span className="flex-1">ALL STUDIOS</span>{inviteForm.selectedStudioIds.includes('all') && <Check size={16} strokeWidth={4} />}</button>
+                      {filteredStudioOptions.map(ws => { if (!ws) return null; const isSelected = inviteForm.selectedStudioIds.includes(ws.id); const WSIcon = ws.iconType === 'camera' ? Camera : ws.iconType === 'building' ? Building : ws.iconType === 'star' ? Star : Heart; return (<button type="button" key={ws.id} onClick={() => toggleStudioSelection(ws.id)} className={cn("w-full px-6 py-4 text-start text-[11px] font-bold uppercase tracking-widest transition-colors flex items-center gap-4", isSelected ? "bg-blue-50 text-blue-600" : "text-slate-600 hover:bg-slate-50")}><div className={cn("w-5 h-5 rounded border-2 flex items-center justify-center transition-all", isSelected ? "bg-blue-600 border-blue-600" : "border-slate-300 bg-white")}>{isSelected && <Check size={12} strokeWidth={4} className="text-white" />}</div><div className="w-6 h-6 flex-shrink-0 flex items-center justify-center">{ws.logo ? (<img src={ws.logo} className="w-full h-full object-contain" alt="" />) : (<WSIcon size={18} className="text-slate-400" />)}</div><span className="flex-1 truncate pr-5">{ws.name}</span>{isSelected && <Check size={16} strokeWidth={4} />}</button>); })}
+                    </div>
+                  </div>
+                )}
+               </div>
+            </div>
+          </div>
+          <div className="px-6 py-6 sm:px-12 border-t border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row items-center justify-between gap-4 z-40">
+            <button onClick={() => setIsAddMemberModalOpen(false)} className="w-full sm:w-auto px-8 h-12 text-[11px] font-black uppercase tracking-[0.2em] text-slate-400 hover:text-slate-900 transition-all rounded-xl hover:bg-slate-100">CANCEL</button>
+            <Button
+              onClick={handleSendInvite}
+              disabled={
+                !inviteForm.firstName.trim() ||
+                !inviteForm.email.trim() ||
+                !EMAIL_REGEX.test(inviteForm.email.trim()) ||
+                !inviteForm.roleId ||
+                inviteForm.selectedStudioIds.length === 0
+              }
+              className="w-full sm:w-auto sm:min-w-[280px] bg-[#0F172A] hover:bg-[#1E293B] text-white font-black h-14 rounded-xl shadow-2xl shadow-slate-900/10 text-[11px] uppercase tracking-[0.2em] active:scale-95 transition-all"
+            >
+              {editingMemberId ? "SAVE MEMBER DETAILS" : "SEND PLATFORM INVITE"}
+            </Button>
+          </div>
+        </div>
       </Modal>
 
       <Modal isOpen={!!workspaceToDelete} onClose={() => setWorkspaceToDelete(null)} title={t('delete_studio_modal_title')} className="max-w-md w-full">
